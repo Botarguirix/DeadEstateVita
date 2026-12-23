@@ -16,6 +16,8 @@ bool cameraRect(double r[4]);   // lo que ve la camara (x0, y0, x1, y1); false s
 void setCamera(double vx, double vy, double vw, double vh, double px, double py, double pw, double ph, double angle);
 void setBlend(int mode);            // bm_normal 0, bm_add 1, bm_max 2, bm_subtract 3
 void setBlendExt(int src, int dst); // bm_zero 1 .. bm_src_alpha_sat 11 (GMS)
+struct Estado { int eq, src, dst; bool lin, rep; }; Estado estado(); void estado(const Estado& e);   // mezcla y filtro pedidos
+void vacia();   // envia lo pendiente
 void setFilter(bool linear);
 void setRepeat(bool repeat);
 // tex: >= 0 pagina, <= -1000 dinamica, -1 blanco. uv en pixeles de textura.
@@ -40,7 +42,7 @@ bool quadsRecord(int tex, const float* xy, int n, const float uvPix[8], uint32_t
 void tris(int tex, int n, const float* xy, const float* uvPix, const uint32_t* bgr, const float* alpha);
 void line(float x1, float y1, float x2, float y2, uint32_t c1, uint32_t c2, float alpha, float width);
 void flush();
-void arrancaCola(); void presenta(); void vaciaCola(); void esperasCola(long& esperas, long& ordenes);   // cola de OpenGL (glcola.h)
+extern long gRecortes; extern bool gSinZona, gZonaGeo; void shaderAlfaSimple(int prog); void mideGpu(bool on); void tiemposCola(unsigned& hilo, unsigned& gpu, unsigned& entrega); void arrancaCola(); void presenta(); void vaciaCola(); void esperasCola(long& esperas, long& ordenes);   // cola de OpenGL (glcola.h)
 void finishGpu();   // flush + glFinish (diagnostico save/gpudebug)
 extern bool gNoSelfCopy;   // diagnostico: save/sincopia
 extern bool gGfxCheck;   // diagnostico: save/gfxcheck
@@ -94,6 +96,7 @@ void roomStart();                    // el siguiente frame carga ya lo visible (
 
 struct Perf { int loads = 0, evictions = 0, draws = 0, uploadFails = 0, asyncLoads = 0, missing = 0; double waitMs = 0, loadMs = 0, readMs = 0, inflateMs = 0, uploadMs = 0, swapMs = 0, flushMs = 0, fogMs = 0; long verts = 0; int gpuFreeMB = -1; };
 Perf& perf();                        // contadores acumulados; el llamador los resetea
+void preparaSup(int w, int h, int n); int supVivas(); std::string esperadas(); int precargaLista(const std::string& ruta); void usadas(const std::string& ruta);
 int gpuFreeMB();                     // memoria libre de vitaGL en MB (PC: -1)
 void setDiscard(bool d);   // frame sin GPU: logica y eventos Draw si, dibujo no (ver gfx.cpp)
 bool discarding(); extern int gProgLineal, gEscenas; extern bool gTraza, gCrono, gSinCulling; extern long gFuera;

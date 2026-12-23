@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
         else if (o == "--eje") { int f = std::atoi(nx()), k = std::atoi(nx()), v = std::atoi(nx()), d = std::atoi(nx()); ejes.push_back({f, k, v}); ejes.push_back({f + d, k, 0}); G.in.pad = true; } else if (o == "--bot") { bot = std::atoi(nx()); G.in.pad = true; } else if (o == "--dump") dump = std::atoi(nx()); else if (o == "--ver") { ver = nx(); } else if (o == "--mando") G.in.pad = true; }
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER)) { std::printf("SDL: %s\n", SDL_GetError()); return 1; }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1); SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    gfx::gSinCulling = std::getenv("DE_SINCULLING") != nullptr;
+    gfx::gSinCulling = std::getenv("DE_SINCULLING") != nullptr; gfx::gSinZona = std::getenv("DE_SINZONA") != nullptr; gfx::gZonaGeo = std::getenv("DE_ZONAGEO") != nullptr;
     const int pant = std::getenv("DE_PANTALLA") ? std::atoi(std::getenv("DE_PANTALLA")) : 0; for (int k = 0; k < SDL_GetNumVideoDisplays(); k++) { SDL_Rect r{}; SDL_GetDisplayBounds(k, &r); std::printf("[pc] pantalla %d %s %d,%d %dx%d\n", k, SDL_GetDisplayName(k), r.x, r.y, r.w, r.h); }
     SDL_Window* win = SDL_CreateWindow("Dead Estate (PC, pruebas)", SDL_WINDOWPOS_CENTERED_DISPLAY(pant), SDL_WINDOWPOS_CENTERED_DISPLAY(pant), 960, 540, SDL_WINDOW_OPENGL); SDL_GLContext ctx = win ? SDL_GL_CreateContext(win) : nullptr; if (!ctx) { std::printf("GL: %s\n", SDL_GetError()); return 1; } SDL_GL_SetSwapInterval(turbo ? 0 : 1);
     std::printf("[pc] GL: %s | %s\n", (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
@@ -55,7 +55,7 @@ int main(int argc, char** argv) {
 #ifdef VMSTAT
         { extern bool vmStatOn; extern void vmStatOut(int); if (f == 2700) vmStatOn = true; if (f == frames - 1) vmStatOut(f - 2700); }
 #endif
-        if (const char* zn = std::getenv("DE_NATIVAS")) { extern bool gNat; extern void natOut(int); static int n0 = std::atoi(zn); if (f == n0) gNat = true; if (f == n0 + 2000) { natOut(2000); gNat = false; } }
+        if (const char* zn = std::getenv("DE_NATIVAS")) { extern bool gNat; extern void natOut(int); static int n0 = std::atoi(zn); if (f == n0) gNat = true; static int dn = std::getenv("DE_NATN") ? std::atoi(std::getenv("DE_NATN")) : 2000; if (f == n0 + dn) { natOut(dn); gNat = false; } }
         if (f == m0) gMst = 1; if (f == m1) muestraFin();
         SDL_Event e; G.in.wheel = 0;
         while (SDL_PollEvent(&e)) { if (e.type == SDL_QUIT) quit = true; else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) { int k = mapKey(e.key.keysym.sym); if (e.key.keysym.sym == SDLK_F10) quit = true; if (k >= 0) { cur[k] = e.type == SDL_KEYDOWN; if (cur[k]) G.in.lastKey = k; } } else if (e.type == SDL_MOUSEMOTION) { G.in.mx = e.motion.x; G.in.my = e.motion.y; } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) { int b = e.button.button == 1 ? 1 : e.button.button == 3 ? 2 : 3; mb[b] = e.type == SDL_MOUSEBUTTONDOWN; } else if (e.type == SDL_MOUSEWHEEL) G.in.wheel = e.wheel.y; else if (e.type == SDL_CONTROLLERDEVICEADDED && !pad) { pad = SDL_GameControllerOpen(e.cdevice.which); G.in.pad = pad != nullptr; } }
@@ -73,5 +73,8 @@ int main(int argc, char** argv) {
         SDL_GL_SwapWindow(win); if (!turbo) { sig += 1000 / G.gameSpeed; double q = sig - nowMs(); if (q > 1) SDL_Delay((Uint32)q); else if (q < -100) sig = nowMs(); }
     }
     if (prof) { std::vector<std::pair<double, int>> v; for (auto& p : gProfT) v.push_back({p.second.first, p.first}); std::sort(v.rbegin(), v.rend()); for (size_t k = 0; k < v.size() && k < 25; k++) std::printf("%9.1f ms %7d  %s\n", v[k].first, gProfT[v[k].second].second, G.code[v[k].second].name); }
+    if (std::getenv("DE_PREPARA")) { extern int preparaCodigo(double); double t = nowMs(); preparaCodigo(1e9); size_t b = 0, n = 0; for (auto& c : G.code) { b += c.ins.capacity() * sizeof(Ins); n += c.decoded; } std::printf("[prepara] %d codigos, %.0f ms, %d KB\n", (int)n, nowMs() - t, (int)(b >> 10)); }
+    if (std::getenv("DE_SUELOS")) { void sprDrawId(int, double, float, float, float, float, float, uint32_t, float); int h = gfx::surfaceCreate(512, 512); for (size_t k = 0; k < G.sprites.size(); k++) { auto& q = G.sprites[k]; if (!q.alive || q.name.size() < 5 || q.name.find("Floor") == std::string::npos) continue; gfx::surfaceSetTarget(h); gfx::clearAlpha(0, 0); sprDrawId((int)k, 0, q.ox, q.oy, 1, 1, 0, 0xFFFFFF, 1); gfx::surfaceResetTarget(); std::printf("[suelo] %s %06x %06x\n", q.name.c_str(), (unsigned)gfx::surfaceGetPixel(h, 0, 0) & 0xFFFFFF, (unsigned)gfx::surfaceGetPixel(h, 0, 1) & 0xFFFFFF); } }
+    if (const char* q = std::getenv("DE_PAGINAS")) gfx::usadas(q);
     logFlush(); if (dev) SDL_CloseAudioDevice(dev); std::fflush(stdout); std::_Exit(0);
 }

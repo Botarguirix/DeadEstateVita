@@ -7,7 +7,7 @@ enum Op : uint8_t { NOP, PUSHN, PUSHB, PUSHI64, PUSHS, PUSHU, LDLOC, STLOC, LDAR
     ARGIDX, ARGC, LDGB, PUSHAF, PUSHAC, POPAF, ADD, SUB, MUL, DIV, IDIV, MOD, AND, OR, XOR, SHL, SHR, NEG, NOT, BNOT, TOBOOL, CEQ, CNE, CLT, CLE, CGT, CGE, JMP, JT, JF, DUPN, SWAPN, POPZ, CALLC, CALLB, CALLX, CALLV,
     RET, EXIT, WITH, WITHNEXT, WITHEXIT, SETOWN, STATICOK, SETSTATIC, INHERIT, JNLT, JNLE, JNGT, JNGE, JNEQ, JNNE,
     // superinstrucciones: van en la primera de la secuencia y leen las siguientes en su sitio (los saltos a mitad de secuencia siguen valiendo)
-    F_SW, F_KEQT, F_KJN, F_KADD, F_KSUB, F_KMUL, F_KARR, F_INC, F_LL, F_LKEQT, F_LKJN, F_LJN, OP_N };
+    F_SW, F_KEQT, F_KJN, F_KADD, F_KSUB, F_KMUL, F_KARR, F_INC, F_LL, F_LKEQT, F_LKJN, F_LJN, LDCAMPO, OP_N };
 // ambitos (campo k)
 enum Sc : uint8_t { S_SELF, S_OTHER, S_GLOBAL, S_LOCAL, S_ARG, S_STATIC, S_OBJ, S_STACK, S_STACK9 };
 
@@ -29,6 +29,17 @@ static int avisos = 0;
 #define AVISO(...) do { if (avisos < 300) { avisos++; logf(__VA_ARGS__); } } while (0)
 
 // ---- traduccion
+// Variables de fabrica que son un campo suelto de la instancia (x, y, sprite_index...): donde esta el campo y de que tipo es, para leerlo sin
+// pasar por getBuiltin. 0 = no es un campo suelto (bbox, image_number...).
+static uint16_t campoDe(int id) {
+    static Inst* q = new Inst(); auto f = [&](float& m) { return (uint16_t)((char*)&m - (char*)q | 0x4000); }; auto n = [&](int& m) { return (uint16_t)((char*)&m - (char*)q | 0x8000); };
+    switch (id) { case B_x: return f(q->x); case B_y: return f(q->y); case B_xprevious: return f(q->xprev); case B_yprevious: return f(q->yprev); case B_xstart: return f(q->xstart); case B_ystart: return f(q->ystart);
+    case B_hspeed: return f(q->hsp); case B_vspeed: return f(q->vsp); case B_speed: return f(q->spd); case B_direction: return f(q->dir); case B_image_index: return f(q->img); case B_image_speed: return f(q->imgSpd);
+    case B_image_xscale: return f(q->xs); case B_image_yscale: return f(q->ys); case B_image_angle: return f(q->ang); case B_image_alpha: return f(q->alpha);
+    case B_object_index: return n(q->object); case B_id: return n(q->id); case B_layer: return n(q->layer); case B_sprite_index: return n(q->sprite); case B_mask_index: return n(q->maskIdx); }
+    return 0;
+}
+static inline double leeCampo(const Obj* o, uint16_t n) { const char* p = (const char*)static_cast<const Inst*>(o) + (n & 0x3fff); return n & 0x4000 ? (double)*(const float*)p : (double)*(const int*)p; }
 static int scopeOf(int inst) { switch (inst) { case -1: case -6: return S_SELF; case -2: return S_OTHER; case -5: return S_GLOBAL; case -7: return S_LOCAL; case -15: return S_ARG; case -16: return S_STATIC; default: return S_OBJ; } }
 static void decode(Code& c) {
     c.decoded = true; Data& d = G.d; const uint32_t base = c.addr, end = c.addr + c.len;
@@ -109,6 +120,7 @@ static void decode(Code& c) {
     // comparar y saltar en una sola instruccion
     for (size_t k = 0; k + 1 < c.ins.size(); k++) if (c.ins[k + 1].op == JF && !tgt[k + 1]) { int o = -1; switch (c.ins[k].op) { case CLT: o = JNLT; break; case CLE: o = JNLE; break; case CGT: o = JNGT; break; case CGE: o = JNGE; break; case CEQ: o = JNEQ; break; case CNE: o = JNNE; break; } if (o >= 0) { c.ins[k].op = (uint8_t)o; c.ins[k].a = c.ins[k + 1].a; } }
     c.nloc = nloc;
+    for (auto& i : c.ins) if ((i.op == LDSELF || i.op == LDSTK) && i.a < B_INST_END) if (uint16_t k = campoDe(i.a)) { i.n = k; if (i.op == LDSELF) i.op = LDCAMPO; }
     // superinstrucciones: las secuencias mas frecuentes en partida (contadas con VMSTAT)
     static const bool sinSuper = std::getenv("DE_SINSUPER") != nullptr; if (sinSuper) return;
     for (size_t k = 0; k + 3 < c.ins.size(); k++) {
@@ -150,7 +162,8 @@ void setVar(Obj* o, int id, const Value& v) { if (o->kind == O_INST && id < B_IN
 static std::string who(Obj* o) { if (!o) return "nada"; if (o->kind == O_INST) return G.objs[((Inst*)o)->object].name; if (o == G.global) return "global"; return o->ctor >= 0 ? std::string("struct ") + G.code[o->ctor].name : "struct"; }
 static Value ldSlow(Code& c, Ins& i, Obj* o) {
     if (o && o->kind == O_INST && i.a < B_INST_END) return getBuiltin((Inst*)o, i.a);
-    if (o) { if (Value* v = o->get(i.a)) { i.ic.lay = o->lay; i.ic.slot = (int)(v - o->f.data()); return *v; } if (Value* v = o->getp(i.a)) return *v; if (o != G.global && i.op == LDSELF && i.a >= B_END) { auto it = G.assetIdx.find(G.names[i.a]); if (it != G.assetIdx.end()) return Value(it->second); } }
+    if (o) { if (Value* v = o->get(i.a)) { if (o->lay->shared) { i.ic.lay = o->lay; i.ic.slot = (int)(v - o->f.data()); } return *v; }   // las tablas sueltas se liberan: su direccion puede volver con otros campos
+        if (Value* v = o->getp(i.a)) return *v; if (o != G.global && i.op == LDSELF && i.a >= B_END) { auto it = G.assetIdx.find(G.names[i.a]); if (it != G.assetIdx.end()) return Value(it->second); } }
     AVISO("[gml] %s: %s.%s no existe\n", c.name, who(o).c_str(), G.names[i.a].c_str());
     return Value::undef();
 }
@@ -159,7 +172,7 @@ static void st(Ins& i, Obj* o, Value&& v) {
     if (v.t == V_UNSET) v.t = V_UNDEF;
     if (o->lay == i.ic.lay && i.ic.lay) { o->slot(i.ic.slot) = std::move(v); return; }
     if (o->kind == O_INST && i.a < B_INST_END) { setBuiltin((Inst*)o, i.a, v); return; }
-    int s = o->lay->add(i.a); i.ic.lay = o->lay; i.ic.slot = s; o->slot(s) = std::move(v);
+    int s = o->lay->add(i.a); if (o->lay->shared) { i.ic.lay = o->lay; i.ic.slot = s; } o->slot(s) = std::move(v);
 }
 static Obj* scopeObj(int s, int inst, Ctx& c, Code& co) { switch (s) { case S_SELF: return c.self; case S_OTHER: return c.other ? c.other : c.self; case S_GLOBAL: return G.global; case S_STATIC: return co.statics; default: return resolveObj(Value(inst), c); } }
 static ArrObj* uniq(Value& v) {   // array listo para escribir, segun el dueno
@@ -186,6 +199,8 @@ static inline uint32_t reloj() { return sceKernelGetProcessTimeLow(); }
 #else
 static inline uint32_t reloj() { return (uint32_t)(int64_t)(nowMs() * 1000000); }   // en PC son nanosegundos: leer "ms" como us
 #endif
+// prepara codigo en los ratos libres: la primera vez que se usa un evento grande costaba 10-40 ms en la Vita. Devuelve cuantos quedan.
+int preparaCodigo(double ms) { static size_t k = 0; const double t = nowMs(); while (k < G.code.size() && nowMs() - t < ms) { if (!G.code[k].decoded && G.code[k].len < 60000) decode(G.code[k]); k++; } return (int)(G.code.size() - k); }
 bool gNat = false; struct Bolsa { const void* k; bool nativa; uint32_t us, n; }; static Bolsa gBolsas[4096]; static Bolsa* gBolsa = &gBolsas[4095]; static uint32_t gBolT = 0;
 static Bolsa* bolsa(const void* k, bool nat) { uint32_t h = (uint32_t)((uintptr_t)k >> 1) * 2654435761u >> 20; for (int q = 0; q < 4094; q++, h = (h + 1) % 4095) { if (gBolsas[h].k == k) return &gBolsas[h]; if (!gBolsas[h].k) { gBolsas[h].k = k; gBolsas[h].nativa = nat; return &gBolsas[h]; } } return &gBolsas[4095]; }
 struct Mide { Bolsa* ant = nullptr; Mide(const void* k, bool nat) { if (!gNat) return; uint32_t t = reloj(); gBolsa->us += t - gBolT; gBolT = t; ant = gBolsa; gBolsa = bolsa(k, nat); gBolsa->n++; } ~Mide() { if (!ant) return; uint32_t t = reloj(); gBolsa->us += t - gBolT; gBolT = t; gBolsa = ant; } };
@@ -206,7 +221,76 @@ static bool nadaPulsado(const Value* a, int n) {
     auto libre = [](const Value& v) { if (v.t != V_REAL) return false; int k = (int)v.r; if (k != v.r) return false; if (k >= 32769 && k <= 32784) { k -= 32769; return !G.in.gp[k] && !G.in.gpP[k] && !G.in.gpR[k]; } return k >= 6 && k < 256 && !G.in.key[k] && !G.in.keyP[k] && !G.in.keyR[k]; };
     if (a[0].t == V_ARR) { for (auto& e : a[0].a->v) if (!libre(e)) return false; return true; } return libre(a[0]);
 }
+static int gCadCode = -2;   // evento que compone la imagen final: ver Cadena en fn_draw.cpp
+bool gCompleto = std::getenv("DE_COMPLETO") != nullptr;
+void cadenaEntra(Obj* self); void cadenaSale();
+// Recortes de dibujo que no tocan la logica (DE_COMPLETO=1 o "completo" en el guion los apagan): los textos animados con contorno se vuelven a
+// componer cada 8 fotogramas (el juego los guarda en una superficie) y el minimapa del HUD, uno de cada dos. Si cambia el texto o la superficie, al momento.
+static int gTxtCode = -2, gHudCode = -1;
+bool saltaMapa(Ctx& c, const Value& v) {
+    if (gCompleto || gHudCode < 0 || !v.isNum() || gTrace.empty() || gTrace.back() != &G.code[gHudCode] || !c.self) return false;
+    static const int obj = [] { auto it = G.assetIdx.find("levelController"); return it == G.assetIdx.end() ? -1 : it->second; }(), id = G.nid("mapSurface");
+    if (obj < 0 || v.num() != obj) return false;
+    static int sup = -1; static uint64_t fr = 0; const int s = getVar(c.self, id).ival(); const bool salta = s == sup && G.frame == fr + 1 && (G.frame & 1); sup = s; fr = G.frame; return salta;
+}
+// El HUD solo se compone en los fotogramas pares (los impares hacen el segundo contorno): en los impares lo que el juego pinta en sus superficies
+// no se veria. Se salta el dibujo pero se ejecuta el codigo (contadores, azar). La capa de la mirilla se pinta siempre.
+// Lo mismo con la capa de manchas de sangre ya compuesta (finalSurface de bloodController): se rehace uno de cada cuatro fotogramas.
+static int gSangreCode = -1;
+// Hueco de las puertas (wallSurface de northPassage): no cambia mientras la puerta no se mueva. Se rehace si cambia algo suyo y, por si cambia la
+// pared del fondo, cada 30 fotogramas.
+static int gPuertaCode = -1;
+static bool puertaQuieta(Ctx& c, int h) {
+    static const int ws = G.nid("wallSurface"), zi = G.nid("z"); if (getVar(c.self, ws).ival() != h || c.self->kind != O_INST) return false;
+    struct P { float x, y, z, xs; uint64_t hecho, ult; int obj; }; static std::unordered_map<int, P> M; Inst* i = (Inst*)c.self; const float z = (float)getVar(i, zi).num();
+    P& p = M[h]; const bool ok = p.obj == i->id && p.x == i->x && p.y == i->y && p.z == z && p.xs == i->xs && p.ult + 1 == G.frame && G.frame - p.hecho < 30u + (h & 7);
+    p.x = i->x; p.y = i->y; p.z = z; p.xs = i->xs; p.obj = i->id; p.ult = G.frame; if (!ok) p.hecho = G.frame; return ok;
+}
+bool hudMudo(Ctx& c, int h) {
+    if (!gCompleto && gPuertaCode >= 0 && c.self && !gTrace.empty() && gTrace.back() == &G.code[gPuertaCode]) return puertaQuieta(c, h);
+    if (!gCompleto && gSangreCode >= 0 && c.self && !gTrace.empty() && gTrace.back() == &G.code[gSangreCode]) {
+        static const int fi = G.nid("finalSurface"); static int v = 0; static uint64_t ult = 0, hecho = 0; if (getVar(c.self, fi).ival() != h) return false;
+        const bool ok = h == v && ult + 1 == G.frame && G.frame - hecho < 4; v = h; ult = G.frame; if (!ok) hecho = G.frame; return ok; }
+    if (gCompleto || !(G.frame & 1) || !c.self || gTrace.empty() || gHudCode < 0 || gTrace.back() != &G.code[gHudCode]) { return false; }
+    static const int id[4] = {G.nid("hpSurface"), G.nid("gunDrawSurface"), G.nid("mapSurface"), G.nid("guiSurface")}; static int v[4]; static uint64_t fr[4];
+    for (int k = 0; k < 4; k++) if (getVar(c.self, id[k]).ival() == h) { const bool ok = v[k] == h && fr[k] + 2 == G.frame; v[k] = h; fr[k] = G.frame; return ok; }
+    return false;
+}
+bool sinFrasco() { return !gCompleto && gHudCode >= 0 && !gTrace.empty() && gTrace.back() == &G.code[gHudCode]; }   // particulas del frasco de vida: fuera
+struct TextoQuieto { Obj* o = nullptr; int id = 0;
+    TextoQuieto(int code, Value* a, int n) { if (code != gTxtCode || gCompleto || (G.frame & 7) == 0 || n < 3 || a[2].t != V_OBJ) return; static const int k = G.nid("animated"); id = k; if (!getVar(a[2].o, id).truthy()) return; o = a[2].o; ++o->rc; setVar(o, id, Value(false)); }
+    ~TextoQuieto() { if (o) { setVar(o, id, Value(true)); Value v(o); --o->rc; } } };
+// Scripts escritos en C++ (work/nativo/nativas.cpp, fuera del repo porque reproduce scripts del juego). Sin ese archivo se usa siempre el bytecode.
+static bool gMueve = false;   // la llamada viene de CALLC: sus argumentos no se vuelven a leer y se pueden mover en vez de copiar
+// Ancho y alto de los textos por piezas: el juego los vuelve a medir letra a letra varias veces por fotograma. Se recuerdan mientras no cambien el
+// texto, la letra ni los efectos, y se repasan cada 16 fotogramas por si cambia el mando.
+extern int gFont;
+struct Medida { const Obj* o; int code, font, n; double a1; uint64_t fr; Value raw, len, r; };
+static std::vector<Medida> gMed; static size_t gMedK = 0; static int gMedC[3] = {-2, -2, -2};
+static Medida* medida(int code, Value* a, int n, bool& hay) {
+    hay = false; if (gCompleto || n < 1 || a[0].t != V_OBJ) return nullptr; static const int up = G.nid("updatedEffects"), rs = G.nid("rawString"), ln = G.nid("length"); Obj* o = a[0].o;
+    if (getVar(o, up).truthy()) return nullptr; const double a1 = n > 1 && a[1].isNum() ? a[1].num() : -1; Value raw = getVar(o, rs), len = getVar(o, ln);
+    for (auto& m : gMed) if (m.o == o && m.code == code && m.font == gFont && m.n == n && m.a1 == a1) { hay = G.frame - m.fr < 16 && valEq(m.raw, raw) && valEq(m.len, len); m.raw = raw; m.len = len; if (!hay) m.fr = G.frame; return &m; }
+    if (gMed.size() < 24) gMed.emplace_back(); Medida& m = gMed[gMedK++ % 24 < gMed.size() ? (gMedK - 1) % 24 : gMed.size() - 1]; m = {o, code, gFont, n, a1, G.frame, raw, len, Value()}; return &m;
+}
+bool gSoloGml = false;   // un nativo que no cubre el caso lo activa y vuelve a llamar a execCode
+typedef Value (*Nativo)(Ctx&, Value*, int); static std::vector<Nativo> gScrNat;
+#ifdef DE_NATIVAS
+void nativasPon(std::vector<Nativo>& t);
+#endif
 Value execCode(int code, Obj* self, Obj* other, Value* args, int n) {
+    if (gScrNat.empty()) { gScrNat.assign(G.code.size() + 1, nullptr);
+#ifdef DE_NATIVAS
+        nativasPon(gScrNat);
+#endif
+    }
+    if (gMedC[0] == -2) { const char* q[3] = {"gml_Script_getPiecesWidth", "gml_Script_getPiecesHeight", "gml_Script_getPiecesHeightExt"}; for (int k = 0; k < 3; k++) { auto it = G.codeByName.find(q[k]); gMedC[k] = it == G.codeByName.end() ? -1 : it->second; } }
+    if (code == gMedC[0] || code == gMedC[1] || code == gMedC[2]) {
+        static bool dentro = false; bool hay; if (!dentro) if (Medida* m = medida(code, args, n, hay)) {
+            if (hay) { gMueve = false; return m->r; }
+            const size_t k = m - gMed.data(); dentro = true; Value r = execCode(code, self, other, args, n); dentro = false; gMed[k].r = r; return r; }
+    }
+    if (gSoloGml) gSoloGml = false; else if (Nativo f = gScrNat[code]) { gMueve = false; Ctx c{self, other}; return f(c, args, n); }
     if (code == gInCode) { static uint64_t fr = ~0ull; if (fr != G.frame) fr = G.frame; else if (nadaPulsado(args, n)) return Value(0); }
     else if (gInCode == -2) { auto it = G.codeByName.find("gml_Script_input"); gInCode = it == G.codeByName.end() || std::getenv("DE_SINATAJO") ? -1 : it->second; }
     if (!gStk) { gStk = new Value[kStk]; gSp = gStk + kStk; gStkLim = gStk + 512; gLoc = new Value[kLoc]; gLp = gLoc; gLocEnd = gLoc + kLoc - 512; }
@@ -214,6 +298,10 @@ Value execCode(int code, Obj* self, Obj* other, Value* args, int n) {
     if (gDepth > 400 || gSp < gStkLim || gLp > gLocEnd) { AVISO("[vm] desbordamiento en %s: %s\n", c.name, vmStack().c_str()); return Value::undef(); }
     if (!c.statics) { c.statics = newStruct(); ++c.statics->rc; }
     gDepth++; c.calls++; gTrace.push_back(&c);
+    if (gCadCode == -2) { auto it = G.codeByName.find("gml_Object_game_Draw_64"); gCadCode = it == G.codeByName.end() || std::getenv("DE_SINCADENA") ? -1 : it->second; }
+    if (gTxtCode == -2) { auto b = [](const char* q) { auto it = G.codeByName.find(q); return it == G.codeByName.end() ? -1 : it->second; }; gTxtCode = b("gml_Script_drawTextExtOutlineThickness"); gHudCode = b("gml_Object_player_Draw_64"); gSangreCode = b("gml_Object_bloodController_Draw_0"); gPuertaCode = b("gml_Object_northPassage_Draw_0"); }
+    TextoQuieto quieto(code, args, n);
+    if (code == gCadCode) { cadenaEntra(self); struct Sale { ~Sale() { cadenaSale(); } } sale; Mide md(&c, false); Value r = exec(c, Ctx{self, other}, args, n); gTrace.pop_back(); gDepth--; return r; }
     Mide md(&c, false); Value r = exec(c, Ctx{self, other}, args, n);
     gTrace.pop_back(); gDepth--; return r;
 }
@@ -237,7 +325,7 @@ static inline bool rel(int op, const Value& a, const Value& b) {
 #ifdef VMSTAT
 bool vmStatOn = false; uint64_t gVs1[256], gVs2[65536]; std::unordered_map<uint32_t, uint64_t> gVs3; std::unordered_map<void*, uint64_t> gVsF; std::unordered_map<Code*, uint64_t> gVsC;
 void vmStatOut(int fr) {
-    static const char* N[] = {"NOP", "PUSHN", "PUSHB", "PUSHI64", "PUSHS", "PUSHU", "LDLOC", "STLOC", "LDARG", "STARG", "LDSELF", "STSELF", "LDGLOB", "STGLOB", "LDV", "STV", "STVI", "LDSTK", "STSTK", "STSTKI", "LDARR", "LDARRW", "STARR", "STARRI", "ARGIDX", "ARGC", "LDGB", "PUSHAF", "PUSHAC", "POPAF", "ADD", "SUB", "MUL", "DIV", "IDIV", "MOD", "AND", "OR", "XOR", "SHL", "SHR", "NEG", "NOT", "BNOT", "TOBOOL", "CEQ", "CNE", "CLT", "CLE", "CGT", "CGE", "JMP", "JT", "JF", "DUPN", "SWAPN", "POPZ", "CALLC", "CALLB", "CALLX", "CALLV", "RET", "EXIT", "WITH", "WITHNEXT", "WITHEXIT", "SETOWN", "STATICOK", "SETSTATIC", "INHERIT", "JNLT", "JNLE", "JNGT", "JNGE", "JNEQ", "JNNE", "F_SW", "F_KEQT", "F_KJN", "F_KADD", "F_KSUB", "F_KMUL", "F_KARR", "F_INC", "F_LL", "F_LKEQT", "F_LKJN", "F_LJN"};
+    static const char* N[] = {"NOP", "PUSHN", "PUSHB", "PUSHI64", "PUSHS", "PUSHU", "LDLOC", "STLOC", "LDARG", "STARG", "LDSELF", "STSELF", "LDGLOB", "STGLOB", "LDV", "STV", "STVI", "LDSTK", "STSTK", "STSTKI", "LDARR", "LDARRW", "STARR", "STARRI", "ARGIDX", "ARGC", "LDGB", "PUSHAF", "PUSHAC", "POPAF", "ADD", "SUB", "MUL", "DIV", "IDIV", "MOD", "AND", "OR", "XOR", "SHL", "SHR", "NEG", "NOT", "BNOT", "TOBOOL", "CEQ", "CNE", "CLT", "CLE", "CGT", "CGE", "JMP", "JT", "JF", "DUPN", "SWAPN", "POPZ", "CALLC", "CALLB", "CALLX", "CALLV", "RET", "EXIT", "WITH", "WITHNEXT", "WITHEXIT", "SETOWN", "STATICOK", "SETSTATIC", "INHERIT", "JNLT", "JNLE", "JNGT", "JNGE", "JNEQ", "JNNE", "F_SW", "F_KEQT", "F_KJN", "F_KADD", "F_KSUB", "F_KMUL", "F_KARR", "F_INC", "F_LL", "F_LKEQT", "F_LKJN", "F_LJN", "LDCAMPO"};
     uint64_t t = 0; for (auto v : gVs1) t += v; std::printf("[vs] %.0f instrucciones por frame\n", (double)t / fr);
     std::vector<std::pair<uint64_t, std::string>> v; auto out = [&](const char* q, size_t m) { std::sort(v.rbegin(), v.rend()); std::printf("[vs] %s:", q); for (size_t k = 0; k < v.size() && k < m; k++) std::printf(" %s %.0f,", v[k].second.c_str(), (double)v[k].first / fr); std::printf("\n"); v.clear(); };
     for (int k = 0; k < OP_N; k++) if (gVs1[k]) v.push_back({gVs1[k], N[k]}); out("ops", 40);
@@ -249,104 +337,118 @@ static constexpr uint8_t kRel[] = {CLT, CLE, CGT, CGE, CEQ, CNE};
 static Value exec(Code& c, Ctx x, Value* args, int argc) {
     Value* const L = gLp; Value* const A = L + c.nloc; Value* const sp0 = gSp; gLp = A + c.narg; const size_t w0 = gWith.size();
     for (int k = 0; k < c.nloc; k++) L[k] = Value::undef();
-    for (int k = 0; k < c.narg; k++) { if (k < argc) A[k] = args[k]; else A[k] = Value::undef(); }
+    if (gMueve) { gMueve = false; for (int k = 0; k < c.narg; k++) { if (k < argc) A[k] = std::move(args[k]); else A[k] = Value::undef(); } }
+    else for (int k = 0; k < c.narg; k++) { if (k < argc) A[k] = args[k]; else A[k] = Value::undef(); }
     Value* sp = gSp; Ins* const I = c.ins.data(); Ins* ip = I; Value ret = Value::undef(); static std::vector<Inst*> tmp;
     #define PUSH(v) do { *--sp = (v); } while (0)
     #define SYNC gSp = sp
-    for (;;) {
-        Ins& i = *ip++;
+    // Salto directo de una instruccion a la siguiente (la Vita acierta mejor el destino que con un solo switch). VA solo fuera de los
+    // bloques con objetos vivos, porque un goto calculado no los destruye.
 #ifdef VMSTAT
-        { extern uint64_t gVs1[256], gVs2[65536]; extern std::unordered_map<uint32_t, uint64_t> gVs3; static int a1 = 0, a2 = 0; if (vmStatOn) { gVsC[&c]++; gVs1[i.op]++; gVs2[a1 << 8 | i.op]++; gVs3[(uint32_t)a2 << 16 | a1 << 8 | i.op]++; if (i.op == CALLB) gVsF[(void*)i.fn]++; } a2 = a1; a1 = i.op; }
+    #define VA break
+#else
+    #define VA do { ii = ip++; goto *T[ii->op]; } while (0)
+    static const void* const T[OP_N] = {&&L_NOP, &&L_PUSHN, &&L_PUSHB, &&L_mal, &&L_PUSHS, &&L_PUSHU, &&L_LDLOC, &&L_STLOC, &&L_LDARG, &&L_STARG, &&L_LDSELF, &&L_STSELF, &&L_LDGLOB, &&L_STGLOB, &&L_LDV, &&L_STV, &&L_mal, &&L_LDSTK, &&L_STSTK, &&L_STSTKI, &&L_LDARR, &&L_LDARRW, &&L_STARR, &&L_STARRI, &&L_ARGIDX, &&L_ARGC, &&L_LDGB, &&L_PUSHAF, &&L_PUSHAC, &&L_POPAF, &&L_ADD, &&L_SUB, &&L_MUL, &&L_DIV, &&L_IDIV, &&L_MOD, &&L_AND, &&L_OR, &&L_XOR, &&L_SHL, &&L_SHR, &&L_NEG, &&L_NOT, &&L_BNOT, &&L_TOBOOL, &&L_CEQ, &&L_CNE, &&L_CLT, &&L_CLE, &&L_CGT, &&L_CGE, &&L_JMP, &&L_JT, &&L_JF, &&L_DUPN, &&L_SWAPN, &&L_POPZ, &&L_CALLC, &&L_CALLB, &&L_CALLX, &&L_CALLV, &&L_RET, &&L_EXIT, &&L_WITH, &&L_WITHNEXT, &&L_WITHEXIT, &&L_SETOWN, &&L_STATICOK, &&L_SETSTATIC, &&L_INHERIT, &&L_JNLT, &&L_JNLE, &&L_JNGT, &&L_JNGE, &&L_JNEQ, &&L_JNNE, &&L_F_SW, &&L_F_KEQT, &&L_F_KJN, &&L_F_KADD, &&L_F_KSUB, &&L_F_KMUL, &&L_F_KARR, &&L_F_INC, &&L_F_LL, &&L_F_LKEQT, &&L_F_LKJN, &&L_F_LJN, &&L_LDCAMPO};
 #endif
-        switch (i.op) {
-        case NOP: break;
-        case F_SW: { Value kv(ip[0].d); if (rel(CEQ, sp[0], kv)) ip = I + ip[2].a; else ip += 3; break; }
-        case F_KEQT: { Value kv(i.d); bool r = rel(CEQ, sp[0], kv); if (sp->t >= V_STR) *sp = Value(); sp++; if (r) ip = I + ip[1].a; else ip += 2; break; }
-        case F_KJN: { Value kv(i.d); bool r = rel(kRel[ip[0].op - JNLT], sp[0], kv); if (sp->t >= V_STR) *sp = Value(); sp++; if (!r) ip = I + ip[0].a; else ip += 2; break; }
-        case F_KADD: if (sp->t != V_REAL) goto pushn; sp->r += i.d; ip++; break;
-        case F_KSUB: if (sp->t != V_REAL) goto pushn; sp->r -= i.d; ip++; break;
-        case F_KMUL: if (sp->t != V_REAL) goto pushn; sp->r *= i.d; ip++; break;
-        case F_KARR: { const Value &ix = L[ip[0].a], &ar = L[ip[1].ic.slot]; if (ix.t != V_REAL || ar.t != V_ARR) goto pushn; int k = ix.ival(); auto& v = ar.a->v; if (k < 0 || k >= (int)v.size()) goto pushn; *--sp = v[k]; ip += 2; break; }
-        case F_INC: { const Value& v = L[i.a]; if (v.t != V_REAL) goto ldloc; double r = v.r + ip[0].d; Value& w = L[ip[2].a]; if (w.t >= V_STR) w = Value(r); else { w.t = V_REAL; w.r = r; } ip += 3; break; }
-        case F_LL: *--sp = L[i.a]; *--sp = L[ip->a]; ip++; break;
-        case F_LKEQT: { Value kv(ip[0].d); if (rel(CEQ, L[i.a], kv)) ip = I + ip[2].a; else ip += 3; break; }
-        case F_LKJN: { Value kv(ip[0].d); if (!rel(kRel[ip[1].op - JNLT], L[i.a], kv)) ip = I + ip[1].a; else ip += 3; break; }
-        case F_LJN: { bool r = rel(kRel[ip[0].op - JNLT], sp[0], L[i.a]); if (sp->t >= V_STR) *sp = Value(); sp++; if (!r) ip = I + ip[0].a; else ip += 2; break; }
-        case PUSHN: pushn: --sp; *sp = Value(i.d); break;
-        case PUSHB: PUSH(Value(i.d != 0)); break;
-        case PUSHS: { Value v; v.t = V_STR; v.s = i.s; ++i.s->rc; *--sp = std::move(v); break; }
-        case PUSHU: PUSH(Value::undef()); break;
-        case LDLOC: ldloc: *--sp = L[i.a]; break;
-        case STLOC: L[i.a] = std::move(*sp); if (i.k && L[i.a].t == V_REAL) L[i.a].t = V_BOOL; sp++; break;
-        case LDARG: *--sp = A[i.a]; break;
-        case STARG: A[i.a] = std::move(*sp++); break;
-        case LDSELF: *--sp = ld(c, i, x.self); break;
-        case STSELF: st(i, x.self, std::move(*sp)); sp++; break;
-        case LDGLOB: *--sp = ld(c, i, G.global); break;
-        case STGLOB: st(i, G.global, std::move(*sp)); sp++; break;
-        case LDV: { Obj* o = i.k == S_OBJ ? resolveObj(Value(i.ic.slot), x) : scopeObj(i.k, 0, x, c); if (i.k == S_OBJ) { bool ok = false; Value v = o ? getVar(o, i.a, &ok) : Value::undef(); if (!ok) AVISO("[gml] %s: objeto %d.%s no existe\n", c.name, i.ic.slot, G.names[i.a].c_str()); PUSH(std::move(v)); } else *--sp = ld(c, i, o); break; }
-        case STV: { Value v = std::move(*sp++); if (i.n) { SYNC; setGlobalB(i.a, 0, v); break; } if (i.k == S_OBJ) { std::vector<Inst*> all; resolveAll(Value(i.ic.slot), x, all); for (Inst* q : all) setVar(q, i.a, v); } else st(i, scopeObj(i.k, 0, x, c), std::move(v)); break; }
-        case LDSTK: { Obj* o; Value v = std::move(*sp++); if (i.k == S_STACK9) v = std::move(*sp++); o = resolveObj(v, x); if (!o) { AVISO("[gml] %s: (%s).%s sin instancia\n", c.name, v.str().substr(0, 40).c_str(), G.names[i.a].c_str()); PUSH(Value::undef()); } else *--sp = ld(c, i, o); break; }
-        case STSTK: case STSTKI: { Value v, t; if (i.op == STSTKI) v = std::move(*sp++); t = std::move(*sp++); if (i.k == S_STACK9) t = std::move(*sp++); if (i.op == STSTK) v = std::move(*sp++);
-            if (t.isNum() && t.num() >= 0 && t.num() < 100000) { std::vector<Inst*> all; resolveAll(t, x, all); for (Inst* q : all) setVar(q, i.a, v); } else if (Obj* o = resolveObj(t, x)) st(i, o, std::move(v)); else AVISO("[gml] %s: escribir (%s).%s sin instancia\n", c.name, t.str().substr(0, 40).c_str(), G.names[i.a].c_str()); break; }
-        case ARGIDX: { int k = sp[0].ival(); sp += 2; PUSH(k < 0 ? Value::undef() : k < c.narg ? A[k] : k < argc ? args[k] : Value::undef()); break; }
-        case LDARR: case LDARRW: case STARR: case STARRI: {
-            Value val; if (i.op == STARRI) val = std::move(*sp++);
-            int idx = sp->ival(); sp++; Value t = std::move(*sp++); if (i.k) t = std::move(*sp++); if (i.op == STARR) val = std::move(*sp++);
+    Ins* ii;
+    for (;;) {
+        ii = ip++;
+#ifdef VMSTAT
+        { extern uint64_t gVs1[256], gVs2[65536]; extern std::unordered_map<uint32_t, uint64_t> gVs3; static int a1 = 0, a2 = 0; if (vmStatOn) { gVsC[&c]++; gVs1[ii->op]++; gVs2[a1 << 8 | ii->op]++; gVs3[(uint32_t)a2 << 16 | a1 << 8 | ii->op]++; if (ii->op == CALLB) gVsF[(void*)ii->fn]++; } a2 = a1; a1 = ii->op; }
+#endif
+        switch (ii->op) {
+        case NOP: L_NOP: VA;
+        case F_SW: L_F_SW: {
+            if (sp->t <= V_BOOL) { const double r = sp->r; for (;;) { const double k = r - ip[0].d; if ((k <= 1e-5 && k >= -1e-5) || r == ip[0].d) { ip = I + ip[2].a; break; } ip += 3; if (ip->op != F_SW) break; ip++; } }   // cadena de "case": sin volver al despacho
+            else { Value kv(ip[0].d); if (rel(CEQ, sp[0], kv)) ip = I + ip[2].a; else ip += 3; } } VA;
+        case F_KEQT: L_F_KEQT: { Value kv(ii->d); bool r = rel(CEQ, sp[0], kv); if (sp->t >= V_STR) *sp = Value(); sp++; if (r) ip = I + ip[1].a; else ip += 2; } VA;
+        case F_KJN: L_F_KJN: { Value kv(ii->d); bool r = rel(kRel[ip[0].op - JNLT], sp[0], kv); if (sp->t >= V_STR) *sp = Value(); sp++; if (!r) ip = I + ip[0].a; else ip += 2; } VA;
+        case F_KADD: L_F_KADD: if (sp->t != V_REAL) goto pushn; sp->r += ii->d; ip++; VA;
+        case F_KSUB: L_F_KSUB: if (sp->t != V_REAL) goto pushn; sp->r -= ii->d; ip++; VA;
+        case F_KMUL: L_F_KMUL: if (sp->t != V_REAL) goto pushn; sp->r *= ii->d; ip++; VA;
+        case F_KARR: L_F_KARR: { const Value &ix = L[ip[0].a], &ar = L[ip[1].ic.slot]; if (ix.t != V_REAL || ar.t != V_ARR) goto pushn; int k = ix.ival(); auto& v = ar.a->v; if (k < 0 || k >= (int)v.size()) goto pushn; *--sp = v[k]; ip += 2; } VA;
+        case F_INC: L_F_INC: { const Value& v = L[ii->a]; if (v.t != V_REAL) goto ldloc; double r = v.r + ip[0].d; Value& w = L[ip[2].a]; if (w.t >= V_STR) w = Value(r); else { w.t = V_REAL; w.r = r; } ip += 3; } VA;
+        case F_LL: L_F_LL: *--sp = L[ii->a]; *--sp = L[ip->a]; ip++; VA;
+        case F_LKEQT: L_F_LKEQT: { Value kv(ip[0].d); if (rel(CEQ, L[ii->a], kv)) ip = I + ip[2].a; else ip += 3; } VA;
+        case F_LKJN: L_F_LKJN: { Value kv(ip[0].d); if (!rel(kRel[ip[1].op - JNLT], L[ii->a], kv)) ip = I + ip[1].a; else ip += 3; } VA;
+        case F_LJN: L_F_LJN: { bool r = rel(kRel[ip[0].op - JNLT], sp[0], L[ii->a]); if (sp->t >= V_STR) *sp = Value(); sp++; if (!r) ip = I + ip[0].a; else ip += 2; } VA;
+        case PUSHN: L_PUSHN: pushn: --sp; *sp = Value(ii->d); VA;
+        case PUSHB: L_PUSHB: PUSH(Value(ii->d != 0)); VA;
+        case PUSHS: L_PUSHS: { Value v; v.t = V_STR; v.s = ii->s; ++ii->s->rc; *--sp = std::move(v); } VA;
+        case PUSHU: L_PUSHU: PUSH(Value::undef()); VA;
+        case LDLOC: L_LDLOC: ldloc: *--sp = L[ii->a]; VA;
+        case STLOC: L_STLOC: L[ii->a] = std::move(*sp); if (ii->k && L[ii->a].t == V_REAL) L[ii->a].t = V_BOOL; sp++; VA;
+        case LDARG: L_LDARG: *--sp = A[ii->a]; VA;
+        case STARG: L_STARG: A[ii->a] = std::move(*sp++); VA;
+        case LDCAMPO: L_LDCAMPO: if (x.self && x.self->kind == O_INST) { double r = leeCampo(x.self, ii->n); --sp; *sp = Value(r); VA; }   // en un struct es una variable normal
+            [[fallthrough]];
+        case LDSELF: L_LDSELF: *--sp = ld(c, *ii, x.self); VA;
+        case STSELF: L_STSELF: st(*ii, x.self, std::move(*sp)); sp++; VA;
+        case LDGLOB: L_LDGLOB: *--sp = ld(c, *ii, G.global); VA;
+        case STGLOB: L_STGLOB: st(*ii, G.global, std::move(*sp)); sp++; VA;
+        case LDV: L_LDV: { Obj* o = ii->k == S_OBJ ? resolveObj(Value(ii->ic.slot), x) : scopeObj(ii->k, 0, x, c); if (ii->k == S_OBJ) { bool ok = false; Value v = o ? getVar(o, ii->a, &ok) : Value::undef(); if (!ok) AVISO("[gml] %s: objeto %d.%s no existe\n", c.name, ii->ic.slot, G.names[ii->a].c_str()); PUSH(std::move(v)); } else *--sp = ld(c, *ii, o); } VA;
+        case STV: L_STV: { Value v = std::move(*sp++); if (ii->n) { SYNC; setGlobalB(ii->a, 0, v); break; } if (ii->k == S_OBJ) { std::vector<Inst*> all; resolveAll(Value(ii->ic.slot), x, all); for (Inst* q : all) setVar(q, ii->a, v); } else st(*ii, scopeObj(ii->k, 0, x, c), std::move(v)); } VA;
+        case LDSTK: L_LDSTK: { Obj* o; Value v = std::move(*sp++); if (ii->k == S_STACK9) v = std::move(*sp++); o = resolveObj(v, x); if (!o) { AVISO("[gml] %s: (%s).%s sin instancia\n", c.name, v.str().substr(0, 40).c_str(), G.names[ii->a].c_str()); PUSH(Value::undef()); } else if (ii->n && o->kind == O_INST) *--sp = Value(leeCampo(o, ii->n)); else *--sp = ld(c, *ii, o); } VA;
+        case STSTK: L_STSTK: case STSTKI: L_STSTKI: { Value v, t; if (ii->op == STSTKI) v = std::move(*sp++); t = std::move(*sp++); if (ii->k == S_STACK9) t = std::move(*sp++); if (ii->op == STSTK) v = std::move(*sp++);
+            if (t.isNum() && t.num() >= 0 && t.num() < 100000) { std::vector<Inst*> all; resolveAll(t, x, all); for (Inst* q : all) setVar(q, ii->a, v); } else if (Obj* o = resolveObj(t, x)) st(*ii, o, std::move(v)); else AVISO("[gml] %s: escribir (%s).%s sin instancia\n", c.name, t.str().substr(0, 40).c_str(), G.names[ii->a].c_str()); break; }
+        case ARGIDX: L_ARGIDX: { int k = sp[0].ival(); sp += 2; PUSH(k < 0 ? Value::undef() : k < c.narg ? A[k] : k < argc ? args[k] : Value::undef()); } VA;
+        case LDARR: L_LDARR: case LDARRW: L_LDARRW: case STARR: L_STARR: case STARRI: L_STARRI: {
+            Value val; if (ii->op == STARRI) val = std::move(*sp++);
+            int idx = sp->ival(); sp++; Value t = std::move(*sp++); if (ii->k) t = std::move(*sp++); if (ii->op == STARR) val = std::move(*sp++);
             int in = t.isNum() ? t.ival() : 0; Value* slot = nullptr; Obj* o = nullptr;
-            if (i.a < B_END && i.a > B__g && in != -7 && in != -15) { SYNC; if (i.op == STARR || i.op == STARRI) setGlobalB(i.a, idx, val); else PUSH(getGlobalB(i.a, idx, x)); break; }
-            if (t.isNum() && in == -7) slot = &L[i.ic.slot];
-            else if (t.isNum() && in == -15) { const std::string& s = G.names[i.a]; slot = &A[std::min(c.narg - 1, std::atoi(s.c_str() + 8))]; }
-            else { o = t.isNum() && in == -16 ? c.statics : resolveObj(t, x); if (!o) { AVISO("[gml] %s: array (%s).%s sin instancia\n", c.name, t.str().substr(0, 40).c_str(), G.names[i.a].c_str()); if (i.op == LDARR || i.op == LDARRW) PUSH(Value::undef()); break; }
-                if (i.a == B_alarm && o->kind == O_INST) { Inst* q = (Inst*)o; if (idx >= 0 && idx < 12) { if (i.op == LDARR) PUSH(Value(q->alarm[idx])); else q->alarm[idx] = val.ival(); } break; }
-                slot = o->getp(i.a); if (!slot && i.op != LDARR) slot = &o->ref(i.a); }
-            if (i.op == LDARR) { if (slot && slot->t == V_ARR) { auto& v = slot->a->v; if (idx >= 0 && idx < (int)v.size()) { Value r = v[idx]; PUSH(std::move(r)); } else { AVISO("[gml] %s: %s[%d] fuera (%d)\n", c.name, G.names[i.a].c_str(), idx, (int)v.size()); PUSH(Value::undef()); } } else { AVISO("[gml] %s: %s.%s no es array\n", c.name, who(o).c_str(), G.names[i.a].c_str()); PUSH(Value::undef()); } break; }
-            ArrObj* a = uniq(*slot); Value& e = elem(a, idx); if (i.op == LDARRW) { uniq(e); Value r = e; PUSH(std::move(r)); } else e = std::move(val); break; }
-        case PUSHAF: { int k = sp->ival(); sp++; Value a = std::move(*sp); if (a.t == V_ARR && k >= 0 && k < (int)a.a->v.size()) *sp = a.a->v[k]; else { AVISO("[gml] %s: indice %d fuera de array\n", c.name, k); *sp = Value::undef(); } break; }
-        case PUSHAC: { int k = sp->ival(); sp++; Value a = std::move(*sp); if (a.t == V_ARR) { Value& e = elem(a.a, k); uniq(e); *sp = e; } break; }
-        case POPAF: { int k = sp->ival(); sp++; Value a = std::move(*sp++); Value v = std::move(*sp++); if (a.t == V_ARR) elem(a.a, k) = std::move(v); break; }
-        case ARGC: PUSH(Value(argc)); break;
-        case LDGB: { SYNC; Value v = getGlobalB(i.a, 0, x); PUSH(std::move(v)); break; }
-        case ADD: if (sp[0].t == V_REAL && sp[1].t == V_REAL) { sp[1].r += sp[0].r; sp++; } else { Value r = arith(c, ADD, sp[1], sp[0]); *sp++ = Value(); *sp = std::move(r); } break;
-        case SUB: if (sp[0].t == V_REAL && sp[1].t == V_REAL) { sp[1].r -= sp[0].r; sp++; } else { Value r = arith(c, SUB, sp[1], sp[0]); *sp++ = Value(); *sp = std::move(r); } break;
-        case MUL: if (sp[0].t == V_REAL && sp[1].t == V_REAL) { sp[1].r *= sp[0].r; sp++; } else { Value r = arith(c, MUL, sp[1], sp[0]); *sp++ = Value(); *sp = std::move(r); } break;
-        case DIV: case IDIV: case MOD: { Value r = arith(c, i.op, sp[1], sp[0]); *sp++ = Value(); *sp = std::move(r); break; }
-        case AND: case OR: case XOR: if (i.k) { bool p = sp[1].truthy(), q = sp[0].truthy(); sp++; *sp = Value(i.op == AND ? p && q : i.op == OR ? p || q : p != q); break; } [[fallthrough]];
-        case SHL: case SHR: { Value r = bitop(i.op, sp[1], sp[0]); sp++; *sp = std::move(r); break; }
-        case NEG: if (sp->t == V_I64) sp->i = -sp->i; else *sp = Value(-sp->num()); break;
-        case NOT: *sp = Value(!sp->truthy()); break;
-        case BNOT: *sp = sp->t == V_I64 ? Value::i64(~sp->i) : Value((double)~sp->toI64()); break;
-        case TOBOOL: if (sp->t != V_BOOL) *sp = Value(sp->truthy()); break;
-        case CEQ: case CNE: case CLT: case CLE: case CGT: case CGE: { bool r = rel(i.op, sp[1], sp[0]); *sp++ = Value(); *sp = Value(r); break; }
-        case JNLT: case JNLE: case JNGT: case JNGE: case JNEQ: case JNNE: { bool r = rel(kRel[i.op - JNLT], sp[1], sp[0]); if (sp[0].t >= V_STR) *sp = Value(); if (sp[1].t >= V_STR) sp[1] = Value(); sp += 2; if (!r) ip = I + i.a; else ip++; break; }
-        case JMP: if (I + i.a < ip && !(++gVueltas & 0xFFFFF)) vigila(); ip = I + i.a; break;
-        case JT: { bool b = sp->truthy(); if (sp->t >= V_STR) *sp = Value(); sp++; if (b) ip = I + i.a; break; }
-        case JF: { bool b = sp->truthy(); if (sp->t >= V_STR) *sp = Value(); sp++; if (!b) ip = I + i.a; break; }
-        case DUPN: for (int k = 0; k < i.n; k++) { --sp; *sp = sp[i.n]; } break;
-        case SWAPN: std::rotate(sp, sp + i.n, sp + i.n + i.a); break;   // los n de arriba pasan debajo de los a siguientes
-        case POPZ: *sp++ = Value(); break;
-        case CALLC: { SYNC; Value r = execCode(i.a, x.self, x.other, sp, i.n); for (int k = 0; k < i.n; k++) *sp++ = Value(); *--sp = std::move(r); break; }
-        case CALLB: { SYNC; Mide md((const void*)i.fn, true); Value r = i.fn(x, sp, i.n); for (int k = 0; k < i.n; k++) *sp++ = Value(); *--sp = std::move(r); break; }
-        case CALLX: { static std::unordered_map<int, int> visto; if (!visto[i.a]++) logf("[gml] funcion sin implementar: %s (en %s)\n", G.funcs[i.a].name.c_str(), c.name); for (int k = 0; k < i.n; k++) *sp++ = Value(); PUSH(Value()); break; }
-        case CALLV: { Value f = std::move(*sp++), s = std::move(*sp++); SYNC; Obj* o = resolveObj(s, x); Ctx k{o ? o : x.self, x.self}; Value r = callValue(f, k, sp, i.n); for (int q = 0; q < i.n; q++) *sp++ = Value(); *--sp = std::move(r); break; }
-        case INHERIT: { SYNC; int own = -1, t = G.evType, sb = G.evSub, eo = G.evObj; if (eo >= 0) { int cd = G.objs[eo].parent >= 0 ? G.eventCode(G.objs[eo].parent, t, sb, &own) : -1; if (cd >= 0) { G.evObj = own; execCode(cd, x.self, x.other, nullptr, 0); G.evObj = eo; G.evType = t; G.evSub = sb; } } PUSH(Value()); break; }
-        case SETOWN: gOwner = sp->toI64(); sp++; break;
-        case STATICOK: PUSH(Value(c.staticDone)); break;
-        case SETSTATIC: c.staticDone = true; break;
-        case WITH: { Value v = std::move(*sp++); if (i.k == S_STACK9) v = std::move(*sp++); WithF w; w.k = 0; w.self = x.self; w.other = x.other; tmp.clear();
+            if (ii->a < B_END && ii->a > B__g && in != -7 && in != -15) { SYNC; if (ii->op == STARR || ii->op == STARRI) setGlobalB(ii->a, idx, val); else PUSH(getGlobalB(ii->a, idx, x)); break; }
+            if (t.isNum() && in == -7) slot = &L[ii->ic.slot];
+            else if (t.isNum() && in == -15) { const std::string& s = G.names[ii->a]; slot = &A[std::min(c.narg - 1, std::atoi(s.c_str() + 8))]; }
+            else { o = t.isNum() && in == -16 ? c.statics : resolveObj(t, x); if (!o) { AVISO("[gml] %s: array (%s).%s sin instancia\n", c.name, t.str().substr(0, 40).c_str(), G.names[ii->a].c_str()); if (ii->op == LDARR || ii->op == LDARRW) PUSH(Value::undef()); break; }
+                if (ii->a == B_alarm && o->kind == O_INST) { Inst* q = (Inst*)o; if (idx >= 0 && idx < 12) { if (ii->op == LDARR) PUSH(Value(q->alarm[idx])); else q->alarm[idx] = val.ival(); } break; }
+                slot = o->getp(ii->a); if (!slot && ii->op != LDARR) slot = &o->ref(ii->a); }
+            if (ii->op == LDARR) { if (slot && slot->t == V_ARR) { auto& v = slot->a->v; if (idx >= 0 && idx < (int)v.size()) { Value r = v[idx]; PUSH(std::move(r)); } else { AVISO("[gml] %s: %s[%d] fuera (%d)\n", c.name, G.names[ii->a].c_str(), idx, (int)v.size()); PUSH(Value::undef()); } } else { AVISO("[gml] %s: %s.%s no es array\n", c.name, who(o).c_str(), G.names[ii->a].c_str()); PUSH(Value::undef()); } break; }
+            ArrObj* a = uniq(*slot); Value& e = elem(a, idx); if (ii->op == LDARRW) { uniq(e); Value r = e; PUSH(std::move(r)); } else e = std::move(val); break; }
+        case PUSHAF: L_PUSHAF: { int k = sp->ival(); sp++; Value a = std::move(*sp); if (a.t == V_ARR && k >= 0 && k < (int)a.a->v.size()) *sp = a.a->v[k]; else { AVISO("[gml] %s: indice %d fuera de array\n", c.name, k); *sp = Value::undef(); } } VA;
+        case PUSHAC: L_PUSHAC: { int k = sp->ival(); sp++; Value a = std::move(*sp); if (a.t == V_ARR) { Value& e = elem(a.a, k); uniq(e); *sp = e; } } VA;
+        case POPAF: L_POPAF: { int k = sp->ival(); sp++; Value a = std::move(*sp++); Value v = std::move(*sp++); if (a.t == V_ARR) elem(a.a, k) = std::move(v); } VA;
+        case ARGC: L_ARGC: PUSH(Value(argc)); VA;
+        case LDGB: L_LDGB: { SYNC; Value v = getGlobalB(ii->a, 0, x); PUSH(std::move(v)); } VA;
+        case ADD: L_ADD: if (sp[0].t == V_REAL && sp[1].t == V_REAL) { sp[1].r += sp[0].r; sp++; } else { Value r = arith(c, ADD, sp[1], sp[0]); *sp++ = Value(); *sp = std::move(r); } VA;
+        case SUB: L_SUB: if (sp[0].t == V_REAL && sp[1].t == V_REAL) { sp[1].r -= sp[0].r; sp++; } else { Value r = arith(c, SUB, sp[1], sp[0]); *sp++ = Value(); *sp = std::move(r); } VA;
+        case MUL: L_MUL: if (sp[0].t == V_REAL && sp[1].t == V_REAL) { sp[1].r *= sp[0].r; sp++; } else { Value r = arith(c, MUL, sp[1], sp[0]); *sp++ = Value(); *sp = std::move(r); } VA;
+        case DIV: L_DIV: case IDIV: L_IDIV: case MOD: L_MOD: { Value r = arith(c, ii->op, sp[1], sp[0]); *sp++ = Value(); *sp = std::move(r); } VA;
+        case AND: L_AND: case OR: L_OR: case XOR: L_XOR: if (ii->k) { bool p = sp[1].truthy(), q = sp[0].truthy(); sp++; *sp = Value(ii->op == AND ? p && q : ii->op == OR ? p || q : p != q); break; } [[fallthrough]];
+        case SHL: L_SHL: case SHR: L_SHR: { Value r = bitop(ii->op, sp[1], sp[0]); sp++; *sp = std::move(r); } VA;
+        case NEG: L_NEG: if (sp->t == V_I64) sp->i = -sp->i; else *sp = Value(-sp->num()); VA;
+        case NOT: L_NOT: *sp = Value(!sp->truthy()); VA;
+        case BNOT: L_BNOT: *sp = sp->t == V_I64 ? Value::i64(~sp->i) : Value((double)~sp->toI64()); VA;
+        case TOBOOL: L_TOBOOL: if (sp->t != V_BOOL) *sp = Value(sp->truthy()); VA;
+        case CEQ: L_CEQ: case CNE: L_CNE: case CLT: L_CLT: case CLE: L_CLE: case CGT: L_CGT: case CGE: L_CGE: { bool r = rel(ii->op, sp[1], sp[0]); *sp++ = Value(); *sp = Value(r); } VA;
+        case JNLT: L_JNLT: case JNLE: L_JNLE: case JNGT: L_JNGT: case JNGE: L_JNGE: case JNEQ: L_JNEQ: case JNNE: L_JNNE: { bool r = rel(kRel[ii->op - JNLT], sp[1], sp[0]); if (sp[0].t >= V_STR) *sp = Value(); if (sp[1].t >= V_STR) sp[1] = Value(); sp += 2; if (!r) ip = I + ii->a; else ip++; } VA;
+        case JMP: L_JMP: if (I + ii->a < ip && !(++gVueltas & 0xFFFFF)) vigila(); ip = I + ii->a; VA;
+        case JT: L_JT: { bool b = sp->truthy(); if (sp->t >= V_STR) *sp = Value(); sp++; if (b) ip = I + ii->a; } VA;
+        case JF: L_JF: { bool b = sp->truthy(); if (sp->t >= V_STR) *sp = Value(); sp++; if (!b) ip = I + ii->a; } VA;
+        case DUPN: L_DUPN: for (int k = 0; k < ii->n; k++) { --sp; *sp = sp[ii->n]; } VA;
+        case SWAPN: L_SWAPN: std::rotate(sp, sp + ii->n, sp + ii->n + ii->a); VA;   // los n de arriba pasan debajo de los a siguientes
+        case POPZ: L_POPZ: *sp++ = Value(); VA;
+        case CALLC: L_CALLC: { SYNC; gMueve = true; Value r = execCode(ii->a, x.self, x.other, sp, ii->n); gMueve = false; for (int k = 0; k < ii->n; k++, sp++) if (sp->t >= V_STR) *sp = Value(); *--sp = std::move(r); } VA;
+        case CALLB: L_CALLB: { SYNC; Mide md((const void*)ii->fn, true); Value r = ii->fn(x, sp, ii->n); for (int k = 0; k < ii->n; k++, sp++) if (sp->t >= V_STR) *sp = Value(); *--sp = std::move(r); } VA;
+        case CALLX: L_CALLX: { static std::unordered_map<int, int> visto; if (!visto[ii->a]++) logf("[gml] funcion sin implementar: %s (en %s)\n", G.funcs[ii->a].name.c_str(), c.name); for (int k = 0; k < ii->n; k++) *sp++ = Value(); PUSH(Value()); } VA;
+        case CALLV: L_CALLV: { Value f = std::move(*sp++), s = std::move(*sp++); SYNC; Obj* o = resolveObj(s, x); Ctx k{o ? o : x.self, x.self}; Value r = callValue(f, k, sp, ii->n); for (int q = 0; q < ii->n; q++) *sp++ = Value(); *--sp = std::move(r); } VA;
+        case INHERIT: L_INHERIT: { SYNC; int own = -1, t = G.evType, sb = G.evSub, eo = G.evObj; if (eo >= 0) { int cd = G.objs[eo].parent >= 0 ? G.eventCode(G.objs[eo].parent, t, sb, &own) : -1; if (cd >= 0) { G.evObj = own; execCode(cd, x.self, x.other, nullptr, 0); G.evObj = eo; G.evType = t; G.evSub = sb; } } PUSH(Value()); } VA;
+        case SETOWN: L_SETOWN: gOwner = sp->toI64(); sp++; VA;
+        case STATICOK: L_STATICOK: PUSH(Value(c.staticDone)); VA;
+        case SETSTATIC: L_SETSTATIC: c.staticDone = true; VA;
+        case WITH: L_WITH: { Value v = std::move(*sp++); if (ii->k == S_STACK9) v = std::move(*sp++); WithF w; w.k = 0; w.self = x.self; w.other = x.other; tmp.clear();
             if (v.isNum() && (v.num() >= 0 || v.ival() == -3)) { resolveAll(v, x, tmp); for (Inst* q : tmp) w.l.push_back(q); } else if (Obj* o = resolveObj(v, x)) { if (o->kind != O_INST || !((Inst*)o)->dead) w.l.push_back(o); }
-            if (w.l.empty()) { w.l.push_back(nullptr); gWith.push_back(std::move(w)); ip = I + i.a; break; }
+            if (w.l.empty()) { w.l.push_back(nullptr); gWith.push_back(std::move(w)); ip = I + ii->a; break; }
             for (Obj* o : w.l) ++o->rc; x.other = x.self; x.self = w.l[0]; gWith.push_back(std::move(w)); break; }
-        case WITHNEXT: { WithF& w = gWith.back(); w.k++; while (w.k < w.l.size() && w.l[w.k]->kind == O_INST && (((Inst*)w.l[w.k])->dead || !((Inst*)w.l[w.k])->active)) w.k++;
-            if (w.k < w.l.size()) { x.self = w.l[w.k]; ip = I + i.a; break; } [[fallthrough]]; }
-        case WITHEXIT: { WithF w = std::move(gWith.back()); gWith.pop_back(); x.self = w.self; x.other = w.other; for (Obj* o : w.l) if (o) Value::drop(V_OBJ, o); break; }
-        case RET: ret = std::move(*sp++); [[fallthrough]];
-        case EXIT:
+        case WITHNEXT: L_WITHNEXT: { WithF& w = gWith.back(); w.k++; while (w.k < w.l.size() && w.l[w.k]->kind == O_INST && (((Inst*)w.l[w.k])->dead || !((Inst*)w.l[w.k])->active)) w.k++;
+            if (w.k < w.l.size()) { x.self = w.l[w.k]; ip = I + ii->a; break; } [[fallthrough]]; }
+        case WITHEXIT: L_WITHEXIT: { WithF w = std::move(gWith.back()); gWith.pop_back(); x.self = w.self; x.other = w.other; for (Obj* o : w.l) if (o) Value::drop(V_OBJ, o); } VA;
+        case RET: L_RET: ret = std::move(*sp++); [[fallthrough]];
+        case EXIT: L_EXIT:
             while (gWith.size() > w0) { WithF w = std::move(gWith.back()); gWith.pop_back(); for (Obj* o : w.l) if (o) Value::drop(V_OBJ, o); }
             while (sp < sp0) *sp++ = Value();
             for (Value* p = L; p < A + c.narg; p++) if (p->t >= V_STR) *p = Value();
             gSp = sp0; gLp = L; return ret;
-        default: AVISO("[vm] op %d\n", i.op); }
+        default: L_mal: AVISO("[vm] op %d\n", ii->op); }
     }
 }
 
@@ -370,7 +472,7 @@ static Value fnCopyStatic(Ctx&, Value* a, int) { int cd = (a[0].isNum() ? a[0].i
 static Value fnSetStatic(Ctx&, Value*, int) { return Value(); }
 static Value fnThrow(Ctx&, Value* a, int n) { logf("[gml] throw: %s en %s\n", n ? a[0].str().c_str() : "", vmStack().c_str()); return Value(); }
 static Reg r1("@@This@@", fnThis), r2("@@Other@@", fnOther), r3("@@Global@@", fnGlobal), r4("@@NullObject@@", fnNull), r5("@@NewGMLArray@@", fnArr), r6("@@NewGMLObject@@", fnNew), r7("@@CopyStatic@@", fnCopyStatic), r8("@@SetStatic@@", fnSetStatic), r9("@@throw@@", fnThrow);
-FN(method) { Method* m = new Method(); trackObj(m); m->lay = new Layout(); m->lay->shared = false; m->self = a[0].isNum() && a[0].num() == -16 ? Value::undef() : a[0]; if (a[1].t == V_OBJ && a[1].o->kind == O_METHOD) m->func = ((Method*)a[1].o)->func; else m->func = a[1].ival(); return Value((Obj*)m); }
+FN(method) { Method* m = new Method(); trackObj(m); static Layout campos; m->lay = &campos; m->self = a[0].isNum() && a[0].num() == -16 ? Value::undef() : a[0]; if (a[1].t == V_OBJ && a[1].o->kind == O_METHOD) m->func = ((Method*)a[1].o)->func; else m->func = a[1].ival(); return Value((Obj*)m); }
 FN(method_get_self) { return a[0].t == V_OBJ && a[0].o->kind == O_METHOD ? ((Method*)a[0].o)->self : Value::undef(); }
 FN(is_method) { return Value(a[0].t == V_OBJ && a[0].o->kind == O_METHOD); }
 static bool instOf(Obj* o, int cd) { if (o->ctor == cd) return true; for (Obj* p = o->proto; p && p->proto; p = p->proto) if (-2 - p->ctor == cd) return true; return false; }

@@ -106,6 +106,8 @@ struct Tex {
     int filt = -1, wrap = -1; // estado GL actual de la textura (evita glTexParameteri redundantes)
     bool linear = false;      // siempre con filtro lineal (atlas de la fuente del sistema)
     int div = 1;              // superficie: pixeles reales = tamano / div (capa de luces de Aquatic)
+    // superficie: zona pintada desde que se borro a transparente, en pixeles de la superficie (solo si zona es verdadero). Fuera de ella todo tiene alfa 0
+    bool zona = false; uint16_t zm[16] = {};   // rejilla de 16x16 casillas: un bit por casilla pintada
     GLuint fbo = 0;           // Momodora: superficie (render a textura); se muestrea invertida en vertical
 };
 struct Vtx { float x, y, u, v; uint8_t r, g, b, a; };
@@ -569,6 +571,7 @@ static void request(int tex, Tex& t, bool urgent = false) {
 // Carga ya (lo visible al entrar en una sala). La pagina pasa al principio de la cola del hilo cargador y se espera:
 // leerla aqui a la vez que el hilo lee otras hacia competir a los dos por la tarjeta (~245 ms por pagina en la Vita,
 // frente a 70-90 ms leyendo de una en una).
+static int gEspera[16], gEsperaN = 0;
 static void loadNow(int tex, Tex& t) {
     {
         vs::SysLock lk(*gLMx);
@@ -582,7 +585,7 @@ static void loadNow(int tex, Tex& t) {
     gLSema->post();
     double t0 = nowMs();
     while (t.pending && nowMs() - t0 < 3000) { vs::sysSleepMs(1); pump(); }
-    gPerf.waitMs += nowMs() - t0;
+    gPerf.waitMs += nowMs() - t0; if (gEsperaN < 16) gEspera[gEsperaN++] = tex;
     if (t.loaded) return;
     if (t.pending) { t.pending = false; gPendBytes -= std::min(gPendBytes, (size_t)t.w * t.h); }
     if (!t.failed && t.retryAt <= gFrame) loadPage(tex, t);
@@ -647,6 +650,11 @@ void preloadAll() {
 }
 
 void roomStart() { gSyncDraw = true; }
+// paginas que han parado el dibujo desde la ultima llamada (registro de parones)
+std::string esperadas() { std::string r; for (int k = 0; k < gEsperaN; k++) r += " " + std::to_string(gEspera[k]); gEsperaN = 0; return r; }
+// lista de paginas que se usan jugando: se van leyendo en segundo plano mientras se ve el titulo y los menus
+int precargaLista(const std::string& ruta) { FILE* f = std::fopen(ruta.c_str(), "r"); if (!f) return 0; int k, n = 0; while (std::fscanf(f, "%d", &k) == 1) { preload(k); n++; } std::fclose(f); return n; }
+void usadas(const std::string& ruta) { FILE* f = std::fopen(ruta.c_str(), "w"); if (!f) return; for (size_t k = 0; k < gPages.size(); k++) if (gPages[k].loaded) std::fprintf(f, "%d\n", (int)k); std::fclose(f); }
 
 // diagnostico: descarga una pagina (se volvera a cargar al dibujarla)
 void debugEvict(int tex) {
@@ -755,6 +763,16 @@ bool gSinCulling = false; long gFuera = 0;   // diagnostico: dibujarlo todo; qua
 void setDiscard(bool d) { gDiscard = d; }
 bool discarding() { return gDiscard; }
 
+// El borrado de la pantalla se deja para cuando se dibuje algo en ella: borrarla al empezar y saltar a una superficie abria en la Vita una
+// escena de pantalla completa solo para eso (0,6-1,2 ms). Con la pantalla enlazada: hay que llamarla antes de tocarla.
+static bool gBorrar = false;
+static void borraPantalla() {
+    if (!gBorrar || gTarget) return; gBorrar = false;
+    const bool sc = gScOn; const int v[4] = {gSc[0], gSc[1], gSc[2], gSc[3]}; recorte(false); glColorMask(1, 1, 1, 1);
+    glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT);
+    glColorMask(gMask[0], gMask[1], gMask[2], gMask[3]); if (sc) recorte(true, v[0], v[1], v[2], v[3]);
+}
+
 void beginFrame() {
     gFrame++;
     // los datos de texturas subidas hace mas de 4 frames ya estan en la GPU
@@ -768,13 +786,13 @@ void beginFrame() {
     gTW = gPixW; gTH = gPixH; gTLW = gLogW; gTLH = gLogH; gCam.set = false;
     if (gDiscard) return;
     glViewport(0, gFranja, gPixW, gPixH); recorte(false);
-    glClearColor(0, 0, 0, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
+    gBorrar = true;
 }
 
 void clear(uint32_t c) {
     flush();
     if (gDiscard) return;
+    borraPantalla();
     glClearColor((c & 255) / 255.f, ((c >> 8) & 255) / 255.f, ((c >> 16) & 255) / 255.f, 1);
     glClear(GL_COLOR_BUFFER_BIT);
 }
@@ -863,6 +881,9 @@ static GLenum gmBlend(int b) {
 }
 
 void setBlendExt(int s, int d) { setBlendState(0, gmBlend(s), gmBlend(d)); }
+void vacia() { flush(); }
+Estado estado() { return {gWantEq, (int)gWantSrc, (int)gWantDst, gWantLinear, gWantRepeat}; }
+void estado(const Estado& e) { gWantEq = e.eq; gWantSrc = e.src; gWantDst = e.dst; gWantLinear = e.lin; gWantRepeat = e.rep; markState(); }
 void setFilter(bool linear) { gWantLinear = linear; markState(); }
 void setRepeat(bool r) { gWantRepeat = r; markState(); }
 
@@ -883,11 +904,78 @@ static void gfxCheckBatch() {
     }
 }
 struct Etapa { int prog, loc, tex; }; static std::vector<Etapa> gEtapas;   // texture_set_stage
+static HudState gHud;
+static std::vector<QuadRec>* gQuadRec = nullptr; static unsigned long gRecGen = 0; static bool gRecOnly = false;
+// ---- zona pintada de las superficies: el juego dibuja contornos y efectos pequenos en superficies de pantalla completa y luego las pinta
+// 5 o 6 veces enteras; con esto solo se dibuja el trozo que tiene algo
+static std::vector<bool> gProgAlfa;   // shaders cuyo alfa es alfa del vertice x alfa de la textura y no mueven los vertices
+void shaderAlfaSimple(int prog) { if (prog < 0) return; if ((int)gProgAlfa.size() <= prog) gProgAlfa.resize(prog + 1); gProgAlfa[prog] = true; }
+static inline bool alfaSimple() { return gProg < 0 || (gProg < (int)gProgAlfa.size() && gProgAlfa[gProg]); }
+static void zonaVacia(Tex& t) { t.zona = true; std::memset(t.zm, 0, sizeof t.zm); }
+static inline int zonaLado(int n) { return std::max(1, (n + 15) / 16); }
+extern int gProgLineal;
+static inline bool zonaProg() { return alfaSimple() || gProg == gProgLineal; }   // el contorno lee hasta 2 pixeles alrededor: cabe en el margen
+static void zonaMarca(Tex& t, float x0, float y0, float x1, float y1) {   // en pixeles de la superficie, con 3 de margen
+    if (!(x1 >= -3) || !(y1 >= -3) || !(x0 <= t.w + 3) || !(y0 <= t.h + 3)) { if (x0 != x0 || y0 != y0 || x1 != x1 || y1 != y1) t.zona = false; return; }
+    const int tw = zonaLado(t.w), th = zonaLado(t.h);
+    const int a = (int)std::max(0.f, x0 - 3) / tw, b = std::min(15, (int)std::min((float)t.w, x1 + 3) / tw), c = std::max(0, std::min(15, (int)std::max(0.f, y0 - 3) / th)), d = std::min(15, (int)std::min((float)t.h, y1 + 3) / th);
+    if (a > 15) return; const uint16_t m = (uint16_t)(((1u << (b - a + 1)) - 1) << a); for (int k = c; k <= d; k++) t.zm[k] |= m;
+}
+static bool gLoteZona = false; static float gLoteR[4];   // PC: todo el lote cabe en este trozo (tijera)
+static void zonaSuma(const std::vector<Vtx>& b) {
+    if (!gTarget) return; Tex* t = find(gTarget); if (!t || !t->zona) return;
+    // con cualquier shader: todos los del juego usan el de vertices estandar, asi que nada se pinta fuera de los vertices
+    const double* a = gCam.a; if (!gCam.set || a[8] != 0 || !(a[2] > 0) || !(a[3] > 0)) { t->zona = false; return; }
+    const float ex = (float)(a[6] / a[2]), ey = (float)(a[7] / a[3]), ox = (float)(a[4] - a[0] * a[6] / a[2]), oy = (float)(a[5] - a[1] * a[7] / a[3]);
+    if (gLoteZona) { zonaMarca(*t, gLoteR[0] * ex + ox, gLoteR[1] * ey + oy, gLoteR[2] * ex + ox, gLoteR[3] * ey + oy); return; }
+    for (size_t k = 0; k < b.size() && t->zona; k += 6) {
+        float x0 = b[k].x, y0 = b[k].y, x1 = x0, y1 = y0; for (size_t q = k + 1; q < std::min(k + 6, b.size()); q++) { const Vtx& v = b[q]; x0 = std::min(x0, v.x); y0 = std::min(y0, v.y); x1 = std::max(x1, v.x); y1 = std::max(y1, v.y); }
+        zonaMarca(*t, x0 * ex + ox, y0 * ey + oy, x1 * ex + ox, y1 * ey + oy);
+    }
+}
+long gRecortes = 0; bool gSinZona = false;
+#ifdef __vita__
+bool gZonaGeo = true;    // trozos como rectangulos mas pequenos
+#else
+bool gZonaGeo = false;   // trozos con la tijera: mismo resultado pixel a pixel, para comparar huellas
+#endif
+// Trozos del rectangulo que tienen algo pintado, como {u0, v0, u1, v1}: -1 dibujarlo entero; si no, cuantos (0 = nada que dibujar).
+static int zonaTrozos(const Tex& t, const float xy[8], const float uv[8], const uint32_t c[4], float R[][4], int maxR) {
+    if (!t.zona || gSinZona || !zonaProg() || gWantLinear || gHud.on || gQuadRec || gRecOnly || !gCam.set || gCam.a[8] != 0) return -1;
+    if (gWantEq != 0 || gWantSrc != GL_SRC_ALPHA || (gWantDst != GL_ONE_MINUS_SRC_ALPHA && gWantDst != GL_ONE)) return -1;
+    if (c[0] != c[1] || c[0] != c[2] || c[0] != c[3]) return -1;
+    // 0 arriba izquierda, 1 arriba derecha, 2 abajo derecha, 3 abajo izquierda, sin giro ni espejo
+    if (xy[1] != xy[3] || xy[5] != xy[7] || xy[0] != xy[6] || xy[2] != xy[4] || uv[1] != uv[3] || uv[5] != uv[7] || uv[0] != uv[6] || uv[2] != uv[4]) return -1;
+    if (!(uv[2] > uv[0]) || !(uv[5] > uv[1]) || !(xy[2] > xy[0]) || !(xy[5] > xy[1]) || uv[0] < 0 || uv[1] < 0 || uv[2] > t.w || uv[5] > t.h) return -1;
+    const int tw = zonaLado(t.w), th = zonaLado(t.h); uint16_t m[16]; std::memcpy(m, t.zm, sizeof m); int n = 0;
+    for (int f = 0; f < 16; f++) while (m[f]) {
+        const int a = __builtin_ctz(m[f]); int b = a; while (b < 15 && (m[f] >> (b + 1) & 1)) b++;
+        const uint16_t w = (uint16_t)(((1u << (b - a + 1)) - 1) << a); int g = f; while (g < 16 && (m[g] & w) == w) { m[g] &= (uint16_t)~w; g++; }
+        const float u0 = std::max(uv[0], (float)(a * tw)), u1 = std::min(uv[2], (float)((b + 1) * tw)), v0 = std::max(uv[1], (float)(f * th)), v1 = std::min(uv[5], (float)(g * th));
+        if (u0 >= u1 || v0 >= v1) continue; if (n == maxR) return -1;
+        R[n][0] = u0; R[n][1] = v0; R[n][2] = u1; R[n][3] = v1; n++;
+    }
+    if (n == 1 && R[0][0] <= uv[0] && R[0][1] <= uv[1] && R[0][2] >= uv[2] && R[0][3] >= uv[5]) return -1;
+    gRecortes++; return n;
+}
 static void flushReal(const Vtx* base, size_t n); bool gSinRueda = false;   // save/sinrueda: comparar
 bool gTraza = false;   // PC: anota cada lote del fotograma
+static void flushLote();
 void flush() {
     if (gBatch.empty()) return;
-    cola::adelanta();
+    if (!gLoteZona) { flushLote(); return; }
+    const double* a = gCam.a; const double sx = a[6] / a[2] * gTW / gTLW, sy = a[7] / a[3] * gTH / gTLH, ox = a[4] * gTW / gTLW, oy = a[5] * gTH / gTLH;
+    // igual que el rasterizador: un pixel es del trozo si su centro cae dentro. Asi dos trozos vecinos no se pisan
+    int x0 = (int)std::ceil((gLoteR[0] - a[0]) * sx + ox - 0.5), y0 = (int)std::ceil((gLoteR[1] - a[1]) * sy + oy - 0.5), x1 = (int)std::ceil((gLoteR[2] - a[0]) * sx + ox - 0.5), y1 = (int)std::ceil((gLoteR[3] - a[1]) * sy + oy - 0.5);
+    const int fr = gTarget ? 0 : gFranja; x0 = std::max(x0, 0); y0 = std::max(y0, 0); x1 = std::min(x1, gTW); y1 = std::min(y1, gTH); int gy0 = fr + gTH - y1, gy1 = fr + gTH - y0;
+    const bool sc = gScOn; const int v[4] = {gSc[0], gSc[1], gSc[2], gSc[3]};
+    if (sc) { x0 = std::max(x0, v[0]); gy0 = std::max(gy0, v[1]); x1 = std::min(x1, v[0] + v[2]); gy1 = std::min(gy1, v[1] + v[3]); }
+    if (x0 >= x1 || gy0 >= gy1) { gLoteZona = false; gBatch.clear(); return; }
+    recorte(true, x0, gy0, x1 - x0, gy1 - gy0); flushLote(); gLoteZona = false; if (sc) recorte(true, v[0], v[1], v[2], v[3]); else recorte(false);
+}
+static void flushLote() {
+    if (gBatch.empty()) return;
+    cola::adelanta(); zonaSuma(gBatch);
     if (gDiscard) { gBatch.clear(); return; }
     gPerf.verts += (long)gBatch.size();
 #ifndef __vita__
@@ -922,6 +1010,7 @@ bool gCrono = false;   // perfil: sumar en Perf::flushMs lo que tarda cada lote 
 static void flushReal2(const Vtx* base, size_t n);
 static void flushReal(const Vtx* base, size_t n) { if (!gCrono) { flushReal2(base, n); return; } double t = nowMs(); flushReal2(base, n); gPerf.flushMs += nowMs() - t; }
 static void flushReal2(const Vtx* base, size_t n) {
+    borraPantalla();
     if (gGfxCheck && base == gBatch.data()) gfxCheckBatch();
     int w, h; GLuint id = resolve(gBatchTex, w, h);
     Tex* t = gBatchTex == -1 ? nullptr : find(gBatchTex);
@@ -984,10 +1073,9 @@ static inline Vtx mk(float x, float y, float u, float v, uint32_t c, float a) {
 
 static void bindBatch(int tex, int verts) {
     syncState();
-    if (tex != gBatchTex || gBatch.size() + verts > 6 * 4096) { flush(); gBatchTex = tex; }
+    if (tex != gBatchTex || gBatch.size() + verts > 6 * 4096) { flush(); gBatchTex = tex; } gLoteZona = false;
 }
 
-static HudState gHud;
 HudState hudGet() { return gHud; }
 void hudSet(const HudState& st) { gHud = st; }
 void hudLock(bool on) { gHud.lock = on; }
@@ -1009,7 +1097,6 @@ static const float* hudXf(const float* xy, int n, float* out) {
 
 static int copyForSelfDraw(int h);
 bool gNoSelfCopy = false;   // diagnostico (save/sincopia): dibujar una superficie sobre si misma sin copia previa
-static std::vector<QuadRec>* gQuadRec = nullptr; static unsigned long gRecGen = 0; static bool gRecOnly = false;
 void quadRecord(std::vector<QuadRec>* r, bool soloGrabar) { gQuadRec = r; gRecOnly = r && soloGrabar; gRecGen++; }
 // Dibujar una superficie sobre si misma en su sitio (cada pixel sobre si mismo), sin tinte, alfa 1, sin shader y con mezcla normal
 // (c*a + c*(1-a) = c) o maxima: no cambia nada. El HUD de Momodora (oMain_Draw_77) lo hace cada frame con la superficie de la
@@ -1027,6 +1114,19 @@ static bool selfDrawNoop(const float xy[8], const float uv[8], const uint32_t c[
     return true;
 }
 void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4], float alpha) {
+    static bool dentro = false; static float trozo[4];
+    if (tex <= -1000 && tex != gTarget && !dentro) if (Tex* q = find(tex)) if (q->zona) {
+        float R[12][4]; const int n = zonaTrozos(*q, xy0, uvPix, c, R, 12);
+        if (n >= 0) {
+            const double kx = (xy0[2] - xy0[0]) / ((double)uvPix[2] - uvPix[0]), ky = (xy0[5] - xy0[1]) / ((double)uvPix[5] - uvPix[1]); dentro = true;
+            for (int k = 0; k < n; k++) {
+                const float* r = R[k]; const float x0 = (float)(xy0[0] + (r[0] - uvPix[0]) * kx), x1 = (float)(xy0[0] + (r[2] - uvPix[0]) * kx), y0 = (float)(xy0[1] + (r[1] - uvPix[1]) * ky), y1 = (float)(xy0[1] + (r[3] - uvPix[1]) * ky);
+                if (gZonaGeo) { const float XY[8] = {x0, y0, x1, y0, x1, y1, x0, y1}, UV[8] = {r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3]}; quad(tex, XY, UV, c, alpha); }
+                else { flush(); trozo[0] = x0; trozo[1] = y0; trozo[2] = x1; trozo[3] = y1; quad(tex, xy0, uvPix, c, alpha); flush(); }
+            }
+            dentro = false; return;
+        }
+    }
     // Momodora: dibujar una superficie sobre si misma. En la GPU por baldosas de la Vita la superficie no se escribe en memoria
     // hasta cerrar la escena: leerla a mitad devolvia el frame anterior y el efecto se acumulaba (overlay saturado).
     if (tex <= -1000 && tex == gTarget && !gNoSelfCopy) {
@@ -1045,6 +1145,7 @@ void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4]
         if ((xy[0] < l && xy[2] < l && xy[4] < l && xy[6] < l) || (xy[0] > r && xy[2] > r && xy[4] > r && xy[6] > r) || (xy[1] < t && xy[3] < t && xy[5] < t && xy[7] < t) || (xy[1] > b && xy[3] > b && xy[5] > b && xy[7] > b)) { gFuera++; return; }
     }
     if (!gRecOnly) bindBatch(tex, 6);
+    if (dentro && !gZonaGeo) { std::memcpy(gLoteR, trozo, 16); gLoteZona = true; }
     float iw = 1.f / w, ih = 1.f / h;
     Tex* st = tex <= -1000 ? find(tex) : nullptr; bool flip = st && st->fbo;
     // alfa a byte una sola vez (como mk: lround de a*255 con a en [0,1]; x + 0.5 en double es exacto para x >= 0)
@@ -1064,7 +1165,7 @@ Vert* quadsAbrir(int tex, int n, float& iw, float& ih) {
     static_assert(sizeof(Vtx) == sizeof(Vert), "Vert");
     int w, h; if (gQuadRec || tex <= -1000 || gHud.on || gDiscard || !resolve(tex, w, h)) return nullptr;
     iw = 1.f / w; ih = 1.f / h;
-    bindBatch(tex, n * 6); size_t n0 = gBatch.size(); gBatch.resize(n0 + n * 6); return (Vert*)&gBatch[n0];
+    bindBatch(tex, n * 6); gLoteZona = false; size_t n0 = gBatch.size(); gBatch.resize(n0 + n * 6); return (Vert*)&gBatch[n0];
 }
 bool simple() { return !gHud.on && !gQuadRec && !gDiscard; }
 void quadsCerrar(int sobran) { gBatch.resize(gBatch.size() - sobran * 6); }
@@ -1112,7 +1213,7 @@ void quadReplay(const std::vector<QuadRec>& r) {
         glBindBuffer(GL_ARRAY_BUFFER, 0);
 #else
         // en PC dibujar desde ex directamente salia mal con el driver (barreras ausentes, cuadros sueltos): por el lote
-        gBatch.insert(gBatch.end(), ex.begin(), ex.end()); flushReal(gBatch.data(), gBatch.size()); gBatch.clear();
+        gBatch.insert(gBatch.end(), ex.begin(), ex.end()); if (gTarget) if (Tex* q = find(gTarget)) q->zona = false; flushReal(gBatch.data(), gBatch.size()); gBatch.clear();
 #endif
         gPerf.flushMs += nowMs() - t0;
         return;
@@ -1155,7 +1256,7 @@ int gSurfDiv = 1;   // para la proxima superficie: se guarda mas pequena y se ve
 static int ladoReal(int n, int dv) { return dv > 1 ? ((n + dv - 1) / dv + 31) & ~31 : n; }   // reducida: lados multiplos de 32, como las baldosas de la GPU de la Vita
 static std::vector<FreeSurf> gFreeSurf;   // superficies liberadas completas (textura + framebuffer)
 static std::vector<GLuint> gBareFbo;      // framebuffers sin textura
-static const size_t kFreeSurfMax = 8;
+static const size_t kFreeSurfMax = 16;
 int gEscenas = 0;   // aperturas por fotograma del proximo destino (0: las de vitaGL)
 int gFbosCreated = 0;   // framebuffers creados de verdad (diagnostico)
 bool gNoSurfPool = false;   // diagnostico (save/surfstress): crear y borrar de verdad, como antes
@@ -1173,15 +1274,16 @@ int surfaceCreate(int w, int h) {
     const int dv = std::max(1, gSurfDiv), rw = ladoReal(w, dv), rh = ladoReal(h, dv);
     Tex t; t.w = w; t.h = h; t.div = dv; t.linear = dv > 1; t.loaded = true; t.bytes = (size_t)rw * rh * 4; t.filt = GL_NEAREST; t.wrap = GL_CLAMP_TO_EDGE;
     if (!gNoSurfPool) for (size_t k = 0; k < gFreeSurf.size(); k++) if (gFreeSurf[k].w == w && gFreeSurf[k].h == h && gFreeSurf[k].div == dv) {
-        t.id = gFreeSurf[k].id; t.fbo = gFreeSurf[k].fbo; gFreeSurf.erase(gFreeSurf.begin() + k);
+        t.id = gFreeSurf[k].id; t.fbo = gFreeSurf[k].fbo; gFreeSurf.erase(gFreeSurf.begin() + k); zonaVacia(t);
         glBindTexture(GL_TEXTURE_2D, t.id); texParams(t.id);
         glBindFramebuffer(GL_FRAMEBUFFER, t.fbo); clearBound(); rebindCurrent();   // como una nueva: vacia
         int handle = gNextDyn--; gDyn[handle] = t; return handle;
     }
+
     glGenTextures(1, &t.id); glBindTexture(GL_TEXTURE_2D, t.id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rw, rh, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     texParams(t.id);
-    if (!gNoSurfPool && gBareFbo.empty() && !gFreeSurf.empty()) {   // sin framebuffers libres: el de la superficie guardada mas antigua
+    if (!gNoSurfPool && gFbosCreated >= 36 && gBareFbo.empty() && !gFreeSurf.empty()) {   // sin framebuffers libres: el de la superficie guardada mas antigua
         glDeleteTextures(1, &gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
     }
     if (!gNoSurfPool && !gBareFbo.empty()) { t.fbo = gBareFbo.back(); gBareFbo.pop_back(); }
@@ -1196,10 +1298,13 @@ int surfaceCreate(int w, int h) {
         if (gNoSurfPool) glDeleteFramebuffers(1, &t.fbo); else gBareFbo.push_back(t.fbo);
         return -1;
     }
-    int handle = gNextDyn--; gDyn[handle] = t; return handle;
+    zonaVacia(t); int handle = gNextDyn--; gDyn[handle] = t; return handle;
 }
 bool surfaceExists(int h) { auto it = gDyn.find(h); return it != gDyn.end() && it->second.fbo; }
 bool surfaceSize(int h, int& w, int& hh) { auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return false; w = it->second.w; hh = it->second.h; return true; }
+// superficies de reserva: crear una cuesta unos 10 ms en la Vita, asi que se hacen en el arranque
+void preparaSup(int w, int h, int n) { std::vector<int> v; for (int k = 0; k < n; k++) v.push_back(surfaceCreate(w, h)); for (int q : v) surfaceFree(q); }
+int supVivas() { return (int)gDyn.size(); }
 void surfaceFree(int h) {
     auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return;
     flush();
@@ -1423,8 +1528,10 @@ void colorMask(bool r, bool g, bool b, bool a) { flush(); glColorMask(r, g, b, a
 void clearAlpha(uint32_t c, float a) {
     flush();
     if (gDiscard) return;
+    borraPantalla();
     glClearColor((c & 255) / 255.f, ((c >> 8) & 255) / 255.f, ((c >> 16) & 255) / 255.f, a);
     glClear(GL_COLOR_BUFFER_BIT);
+    if (gTarget) if (Tex* t = find(gTarget)) { if (a <= 0 && !gScOn && gMask[3]) zonaVacia(*t); else if (a > 0) t->zona = false; }
 }
 bool surfaceRead(int h, int x, int y, int w, int hh, std::vector<unsigned char>& px) {
     auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo || w <= 0 || hh <= 0) return false;
@@ -1457,6 +1564,7 @@ uint32_t surfaceGetPixel(int h, int x, int y) {
 
 void endFrame() {
     flush();
+    borraPantalla();
     if (!gTexVerts.empty()) {
         std::string l; for (auto& k : gTexVerts) { Tex* t = k.first >= 0 ? find(k.first) : nullptr; char b[48]; std::snprintf(b, sizeof b, " %d:%ld(id%u)", k.first, k.second, t ? t->id : 0u); l += b; if (l.size() > 420) break; }
         gfxLog("[texframe] %llu:%s\n", (unsigned long long)gFrame, l.c_str()); gTexVerts.clear();
@@ -1470,7 +1578,15 @@ void endFrame() {
 }
 #ifdef __vita__
 void arrancaCola() { cola::arranca(); }
-void presenta() { cola::mete([] { vglSwapBuffers(GL_FALSE); }); cola::envia(); }
+void presenta() {
+    cola::mete([] {
+        unsigned a = cola::sceKernelGetProcessTimeLow(); if (cola::gMideGpu) finGpu(); unsigned b = cola::sceKernelGetProcessTimeLow();
+        vglSwapBuffers(GL_FALSE); cola::gUsGpu += b - a; cola::gUsEntrega += cola::sceKernelGetProcessTimeLow() - b;
+    });
+    cola::envia();
+}
+void mideGpu(bool on) { cola::gMideGpu = on; }
+void tiemposCola(unsigned& hilo, unsigned& gpu, unsigned& entrega) { hilo = cola::gUsHilo; gpu = cola::gUsGpu; entrega = cola::gUsEntrega; cola::gUsHilo = cola::gUsGpu = cola::gUsEntrega = 0; }
 #endif
 void vaciaCola() { flush(); cola::sinc(); }
 void esperasCola(long& e, long& o) { e = cola::gEsperas; o = cola::gOrdenes; cola::gEsperas = cola::gOrdenes = 0; }

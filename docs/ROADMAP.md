@@ -2,7 +2,7 @@
 
 Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️ visto solo en PC o Vita3K · ⬜ sin empezar
 
-**Estado (23-12-2026, build t08): arranca y se juegan las primeras salas en una Vita real a 27-30 fps, sin sonido todavía.** Falta llegar a 60.
+**Estado (23-12-2026, build t32): se juegan las primeras salas en una Vita real a 59-60 fps, combate incluido, con sonido activo y sin parones de más de 40 ms al pasar de una sala a otra.** Quedan dos: ~0,5 s al empezar la partida y ~0,35 s en la pantalla de fin. Solo se han medido las primeras salas, con partida automática.
 
 ## Fases
 
@@ -15,14 +15,32 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | VPK instalable | ✅ | Instalado y abierto en una PCH-1101 (`DEST00001`, build t01) |
 | Vita3K propio | 🖥️ | Menús y primera sala con combate; unos 550 fotogramas de juego sin fallos |
 | Primera prueba en una Vita | ✅ | Título, menús, selección, primera sala y paso a la segunda, con HUD, arma y disparos; unos 2 minutos sin cierres |
-| Rendimiento a 60 fps | ⬜ | Medido: ver tabla. El menú va a 60; las primeras salas, a 26-30 |
+| Rendimiento a 60 fps | ⬜ | Medido: ver tabla. El menú va a 57-60; la segunda sala, a 58-60 (t29), combate incluido |
 | Descartar lo que cae fuera de la superficie y recortes inútiles | 🖥️ | De 322 a 103 lotes por fotograma en la primera sala (contado en PC). En la Vita (t06) también unos 105, sin medida aislada de lo que ahorra |
 | Contorno del HUD con 8 lecturas en vez de los bucles | ✅ | Era lo que más pesaba en la GPU: con el anterior, apagarlo bajaba el fotograma de unos 62 a 35 ms. 137 huellas iguales al shader original en PC |
 | Intérprete: superinstrucciones, búsqueda por objeto padre, letras y choques | ✅ | Lógica de 16-18 ms (t04) a 10-13 ms (t06) en la segunda sala; 137 huellas iguales en PC con sonido y 126 sin él |
 | Choques por filas, reserva propia de memoria y atajo de botones | ✅ | t08: lógica de la segunda sala de 10-13 ms (t06) a 8-11 ms. 281 huellas iguales en PC |
-| OpenGL en otro núcleo (`glcola.h`) | 🖥️ | t09: el juego anota las llamadas y otro hilo las ejecuta. 281 huellas iguales en PC, donde la cola funciona sin hilo; con hilo está sin probar |
-| Cierre al entrar en la primera sala | 🟡 | Causa encontrada y corregida (ver «Cierre −1,0»); tres pruebas en la Vita (t06, t07 y t08) de unos 2 minutos sin cierre |
-| Sonido en la Vita | ⬜ | 58 WAV grandes pasados a OGG: de 357 a 185 MB; 52 huellas de lógica iguales en PC. Copiado casi entero, sin probar |
+| OpenGL en otro núcleo (`glcola.h`) | ✅ | t09: el dibujo en el hilo del juego baja de unos 17-23 a 13-14 ms. Los fps casi no suben porque entonces espera a la GPU. 281 huellas iguales en PC |
+| Intérprete con saltos directos | 🟡 | En la Vita desde la t11, sin medida aislada de lo que ahorra. 281 huellas iguales en PC |
+| Dibujar solo las casillas pintadas de cada superficie | ✅ | Rejilla de 16×16 por superficie. En la t15 ahorra 1-1,5 ms de GPU; después se extendió al contorno del HUD. 281 huellas iguales en PC |
+| Cadena final en una sola pasada | ✅ | En la t15, quitar dos pasadas ahorró 2-3 ms; desde la t18 es una sola. Con filtro CRT, grano o cambio de color activos se usa el camino completo. 281 huellas iguales en PC, comparadas sin el grano de película, que cambia de sitio |
+| Tramado de sombras con menos cuentas y borrado de pantalla diferido | ✅ | En la Vita desde la t18, sin medida aislada. 281 huellas iguales en PC |
+| Choques: máscaras macizas, filas de 24 píxeles y objetos girados | ✅ | Los objetos girados eran lo caro: unos 25 µs por comparación. En la t24 `bullet_Step` baja de 1,55 a 0,73 ms. 281 huellas iguales en PC |
+| Pantalla completa mal informada | ✅ | Error del motor: contestaba siempre «en ventana» y el juego vaciaba la caché de textos en cada fotograma. Además el texto del tutorial no se veía. Corregido en la t21: dibujo de 13 a 10 ms |
+| Scripts del juego en C++ (`work/nativo/nativas.cpp`) | ✅ | `wave`, inventario, choques 3D, dibujo de objetos, restos quietos y HUD. Fuera del repo porque reproducen código del juego: sin ese archivo el motor usa el bytecode y va más lento. 281 huellas iguales en PC |
+| Medidas de los textos recordadas | ✅ | t22: el texto del tutorial baja de 2,2 a 1,2 ms. 281 huellas iguales en PC |
+| La imagen final se pinta junto con el HUD | ✅ | t23: la pantalla se abre una sola vez por fotograma. 281 huellas iguales en PC |
+| Capas preparadas antes de la escena principal | ✅ | Sombras, luz, polvo y sangre se componen antes, y el arma se pinta directamente: de 16 a 7 pasadas de GPU y de 22,6 a 11,8 ms (suma con el sobrecoste del medidor, un solo fotograma de cada build). Lógica igual en las 281 huellas; la imagen cambia un poco |
+| Física común de los objetos en C++ | ✅ | Camino corto si no hay pared; si la hay, el código del juego. 281 huellas iguales en PC |
+| Texturas leídas por adelantado (`motor/vita_calientes.txt`) | ✅ | 75 páginas durante el título y los menús, y los sprites de cada sala al entrar. Antes cada página se leía al dibujarla (~90 ms). La lista solo cubre las primeras salas: ampliarla al probar otros pisos |
+| Superficies huérfanas | ✅ | El juego no libera las de muchos objetos y la Vita admite unas 48. Desde la t21 (como mínimo) fallaba alguna en la primera sala y habría ido a más. Al cambiar de sala se liberan las de objetos que ya no existen: 0 errores en la t31 y la t32, 43 vivas como máximo en la t32 |
+| Color del suelo por tabla (`work/nativo/suelos.inc`, fuera del repo) | ✅ | El juego leía dos píxeles de la GPU en cada sala, unos 38 ms. 281 huellas iguales en PC |
+| Código del juego preparado en los ratos libres | ✅ | Antes la primera vez que se usaba un evento costaba 10-40 ms. Termina en el menú principal; gasta unos 10 MB de RAM |
+| Recortes de efectos | ✅ | Ver «Cambios respecto al original». Con ellos la lógica es igual en las 281 huellas; la imagen cambia |
+| Intérprete: leer `x`, `y`, `sprite_index`… directamente y mover los argumentos en vez de copiarlos | ✅ | En la Vita desde la t15, sin medida aislada. 281 huellas iguales en PC |
+| Intérprete compilado en modo ARM | ✅ | Probado en la t16: sin mejora apreciable, descartado |
+| Cierre al entrar en la primera sala | ✅ | Causa encontrada y corregida (ver «Cierre −1,0»); no ha vuelto en las pruebas de la t06 a la t12, una de ellas (t09) de unos 25 minutos |
+| Sonido en la Vita | 🟡 | Suena según el registro de la t09 (31-42 voces, 1 corte); falta que alguien lo escuche. 58 WAV grandes pasados a OGG: de 357 a 185 MB. Falta copiar 1 de 544 archivos |
 | Jefes, tienda, pisos 2 en adelante, Assignment Anya, guardar y cargar | ⬜ | Sin probar en ninguna plataforma |
 | Vídeos y secuencias | ⬜ | Ahora se omiten y el juego sigue |
 | Menús MODS y TRUCOS | ⬜ | SELECT y SELECT+L+R |
@@ -51,6 +69,42 @@ Build t06, misma consola y relojes, sin sonido, bot jugando:
 
 Build t08, igual que la anterior: segunda sala a 26,9-30,3 fps, lógica 7,7-10,7 ms y dibujo 16,6-22,7 ms. Ahora manda el dibujo: texto del tutorial 5,6 ms y HUD del jugador 3,9 ms. Las paredes bajan de 2,3 a 0,6 ms y el enemigo de 2,2 a 1,3 ms.
 
+Build t09, con sonido: segunda sala a 27-29 fps, lógica 7,7-11 ms, dibujo 12,9-14,4 ms y 10-15 ms esperando al hilo de OpenGL.
+
+Build t11, midiendo la GPU (el medidor espera a que termine, así que quita algo de solape): el hilo de OpenGL tarda unos 36-38 ms, de los que 5 son órdenes y 30-33 son GPU. En el menú de personajes la GPU ya gasta unos 15 ms.
+
+Build t12, cada escena por separado (con unos 0,6 ms de sobrecoste por escena): 33 escenas en la segunda sala. Lo más caro es el contorno del HUD (5,0 y 3,7 ms) y las pasadas finales a pantalla completa (1,1-1,9 ms cada una).
+
+Build t15, midiendo la GPU: segunda sala a 30-31,7 fps, lógica 8-10,5 ms, dibujo 13-15,6 ms, hilo de OpenGL 31,5 ms.
+
+Build t17, midiendo la GPU: 38-40,5 fps, hilo de OpenGL 19-23 ms. Es orientativa: esa versión aún tenía un error de color en la pasada final, corregido en la t18.
+
+Build t18, sin medidor de GPU: segunda sala a 38-43 fps, lógica 8,7-10,4 ms, dibujo 10-15 ms. En el último tramo, con más carga, 34 fps.
+
+De la t20 a la t26, misma partida automática, sin medidor de GPU (segunda sala; desde la t25 incluye combate):
+
+| Build | Cambio | fps | Lógica | Dibujo |
+|---|---|---|---|---|
+| t20 | scripts en C++ y minimapa | 42-44 | 7,4-9,7 ms | 10,3-13,0 ms |
+| t21 | pantalla completa bien informada | 46-49 | 7,7-9,1 ms | 8,7-10,4 ms |
+| t23 | medidas recordadas, HUD alterno e imagen final única | 50-57 | 7,4-9,1 ms | 7,7-10,3 ms |
+| t24 | choques de objetos girados | 54-56 | 7,1-7,7 ms | 7,8-9,1 ms |
+| t25 | HUD solo cuando se usa, restos quietos | 57-59 en calma, 48-53 en combate | 6,3-8,5 ms | 7,1-10,9 ms |
+| t26 | capa de sangre uno de cada cuatro | 56-59 en calma, 53-58 en combate | 7,0-7,7 ms | 7,2-9,8 ms |
+| t28 | capas preparadas antes de la escena y física en C++ | 59-60 en calma, 55-58 en combate | 6,5-7,2 ms | 7,7-9,5 ms |
+| t29 | sin medidores, como se juega | 58-60, combate incluido | 4,8-5,6 ms | 5,1-6,4 ms |
+| t32 | cambios de sala y superficies huérfanas | 59-60, combate incluido | 4,0-5,5 ms | 3,6-5,9 ms |
+
+Hasta la t28 se medía con el medidor de eventos encendido, que él solo gasta unos 4-5 ms por fotograma: la t29 no se puede comparar directamente con las anteriores. En la t26, la tercera sala iba a 47-57 fps; en la t29, a 60 tras un parón de 0,27 s al entrar, aunque con poca carga. Las partidas en la consola no son idénticas entre sí, así que las diferencias pequeñas no cuentan.
+
+Peor fotograma al cambiar de sala (ms; la t30 con el medidor encendido). De la t21 a la t30 las medidas tienen alguna superficie sin crear:
+
+| Cambio | t29 | t30 | t31 | t32 |
+|---|---|---|---|---|
+| A la primera sala | 817 | 276 | 86 | 76 |
+| A la segunda | 310 | 149 | 96 | menos de 40 |
+| A la tercera | 269 | 113 | menos de 40 | menos de 40 |
+
 Lo que más pesa en la segunda sala (t06): texto del tutorial 5,9 ms, HUD del jugador 4,0 ms, paredes 2,3 ms y el enemigo 2,2 ms por fotograma.
 
 En la t01: heap 23 MB y texturas 47 MB en juego; 149 MB de memoria de vitaGL libres. Arranque hasta el primer fotograma: 6,1 s.
@@ -58,6 +112,7 @@ En la t01: heap 23 MB y texturas 47 MB en juego; 149 MB de memoria de vitaGL lib
 ## Problemas conocidos
 
 - Vita3K: el modo de pruebas `rapido` (avanzar sin dibujar) hizo caer el programa una vez con una escritura inválida y al emulador dos. En modo normal no ha pasado. La causa no está demostrada: vigilarlo en la Vita.
+- En una partida de PC de siete mil fotogramas la imagen salió vacía entre los fotogramas 5.550 y 5.675, con la lógica intacta. No se ha repetido en las cinco siguientes y no se sabe la causa.
 - Sin implementar: `buffer_get_surface`, `buffer_set_surface`, `sprite_save`, `sprite_save_strip`, `is_debug_overlay_open`.
 - Las huellas con sonido pueden variar entre dos ejecuciones en PC, porque el juego pregunta si un sonido sigue sonando y eso depende del hilo que carga los archivos (sospecha, no demostrado). Para comparar versiones se usa una copia de los datos sin sonido, que sí es estable.
 - La primera vez que se entra a una sala se compila `sh_outline` y hay una pausa de unos 5,4 s; después queda en caché.
@@ -73,6 +128,15 @@ En la t01: heap 23 MB y texturas 47 MB en juego; 149 MB de memoria de vitaGL lib
 
 - Contorno del HUD (`sh_outline`): el shader original salía en blanco al compilarse para la Vita. Se usa uno equivalente sin bucles; en PC la imagen es idéntica en las 56 huellas comparadas.
 
+Recortes para llegar a 60 fps (`DE_COMPLETO=1` los apaga en PC):
+
+- Textos animados con contorno: la ondulación se refresca cada 8 fotogramas; si cambian las letras visibles, al momento.
+- HUD (vida, arma, mapa y dinero): se refresca a 30 por segundo y puede ir un fotograma por detrás. La mirilla va siempre a ritmo completo.
+- Sin las partículas del frasco de vida.
+- Capa de manchas de sangre: se recompone uno de cada cuatro fotogramas; una mancha nueva puede tardar hasta 50 ms en verse.
+- Charcos de sangre que crecen: se repintan en fotogramas alternos. El brillo del suelo sobre la sangre ya no ondula.
+- Hueco de las puertas: se rehace cada 30 fotogramas, o al momento si la puerta se mueve.
+
 ## Controles
 
 Cruz disparar/aceptar · Círculo saltar · Cuadrado mapa · Triángulo o mitad derecha táctil reciclar · L saltar · R disparar · mitad izquierda táctil especial · Start pausa · sticks mover y apuntar.
@@ -83,8 +147,8 @@ Cruz disparar/aceptar · Círculo saltar · Cuadrado mapa · Triángulo o mitad 
 
 ## Próximos pasos
 
-1. Medir en la Vita la t09 (OpenGL en otro núcleo) y el sonido.
-2. Bajar el texto del tutorial y el HUD, que suman unos 9,5 ms por fotograma.
-3. Partidas más largas en la Vita para confirmar que el cierre no vuelve.
+1. Mirar en la pantalla de la consola que la imagen, el HUD y los textos se vean bien: los colores y los recortes solo se han comprobado en PC.
+2. Medir salas con más enemigos, tienda, jefes y otros pisos. Bajar los parones de empezar la partida (~0,5 s) y de la pantalla de fin (~0,35 s).
+3. Escuchar el sonido en la consola.
 4. Guardado, jefes y resto de pisos.
 5. Imagen de controles y resto de documentos de la guía de publicación.

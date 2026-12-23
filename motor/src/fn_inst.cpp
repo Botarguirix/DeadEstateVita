@@ -1,6 +1,7 @@
 // Instancias, colisiones, objetos, capas, camaras, salas, rejillas de camino (mp_grid) y entrada.
 #include "rt.h"
 #include <queue>
+#include <unordered_map>
 #define N(k) (k < n ? a[k].num() : 0.0)
 #define I(k) (k < n ? a[k].ival() : 0)
 #define S(k) cadRef(a[k])
@@ -17,7 +18,8 @@ template <class F> static bool each(const Value& v, Ctx& c, F f) {
     if (v.isNum() && k >= 0 && k < 100000) { if (k >= (int)G.objs.size()) return false; for (int o : G.vivos(k)) { auto& l = G.byObj[o]; for (size_t q = 0; q < l.size(); q++) if (f(l[q])) return true; } return false; }
     Inst* i = findInst(v, c); return i && i->active && !i->dead && f(i);
 }
-FN(instance_exists) { if (a[0].t == V_OBJ) return Value(a[0].o->kind == O_INST); if (!a[0].isNum()) return Value(false); return Value(each(a[0], c, [](Inst*) { return true; })); }
+bool saltaMapa(Ctx& c, const Value& v);
+FN(instance_exists) { if (saltaMapa(c, a[0])) return Value(false); if (a[0].t == V_OBJ) return Value(a[0].o->kind == O_INST); if (!a[0].isNum()) return Value(false); return Value(each(a[0], c, [](Inst*) { return true; })); }
 FN(instance_number) { int k = 0; each(a[0], c, [&](Inst*) { k++; return false; }); return Value(k); }
 FN(instance_find) { int k = I(1); Inst* r = nullptr; each(a[0], c, [&](Inst* i) { if (k-- == 0) { r = i; return true; } return false; }); return idOf(r); }
 static Value nearest(Ctx& c, Value* a, int n, bool far) { Inst* r = nullptr; double b = far ? -1 : 1e300; each(a[2], c, [&](Inst* i) { double d = std::hypot(i->x - N(0), i->y - N(1)); if (far ? d > b : d < b) { b = d; r = i; } return false; }); return idOf(r); }
@@ -59,6 +61,18 @@ static Mask maskFor(Inst* i) { Mask m; int k = G.maskOf(i); if (k < 0 || k >= (i
 static inline int suelo(double d) { int k = (int)d; return k - (d < k); }   // floor sin llamar a la biblioteca
 static inline bool hit(const Mask& m, double px, double py) { double dx = px - m.x, dy = py - m.y, u = (dx * m.c - dy * m.n) * m.ix + m.s->ox, v = (dx * m.n + dy * m.c) * m.iy + m.s->oy; int x = suelo(u), y = suelo(v); if (x < m.s->l || x > m.s->r || y < m.s->t || y > m.s->b || x < 0 || y < 0 || x >= m.s->w || y >= m.s->h) return false; return !m.bits || (m.bits[y * m.stride + (x >> 3)] & (0x80 >> (x & 7))); }
 static bool hasMask(Inst* i) { int k = G.maskOf(i); return k >= 0 && k < (int)G.sprites.size(); }
+// Mascara sin huecos dentro de su recuadro (paredes, cajas): no hace falta mirar sus bits. Solo mascaras del archivo del juego, que no cambian.
+static bool maciza(const Mask& m) {
+    if (!m.bits || !m.s->ownMask.empty()) return false;
+    static std::unordered_map<const uint8_t*, bool> C; auto it = C.find(m.bits); if (it != C.end()) return it->second;
+    const Sprite& s = *m.s; bool ok = true; for (int y = std::max(0, s.t); ok && y <= std::min(s.b, s.h - 1); y++) for (int x = std::max(0, s.l); x <= std::min(s.r, s.w - 1); x++) if (!(m.bits[y * m.stride + (x >> 3)] & (0x80 >> (x & 7)))) { ok = false; break; }
+    return C[m.bits] = ok;
+}
+// n (<= 24) bits seguidos de una fila desde la columna u, el primero en el bit mas alto; paso -1 = dibujo reflejado
+static inline uint32_t tramo(const uint8_t* f, int u, int n, int paso) {
+    if (paso < 0) { uint32_t r = 0; for (int k = 0; k < n; k++) if (f[(u - k) >> 3] & (0x80 >> ((u - k) & 7))) r |= 0x80000000u >> k; return r; }
+    const int o = u >> 3, d = u & 7, z = (d + n + 7) >> 3; uint32_t r = 0; for (int k = 0; k < z; k++) r |= (uint32_t)f[o + k] << (24 - 8 * k); return (r << d) & (0xFFFFFFFFu << (32 - n));
+}
 static bool pairHit(Inst* p, Inst* q) {
     const float *A = G.bbox(p), *B = G.bbox(q); if (!(A[0] < B[2] && A[2] > B[0] && A[1] < B[3] && A[3] > B[1])) return false;
     Mask m = maskFor(p), w = maskFor(q); if (!m.s || !w.s) return false; if (m.simple && w.simple) return true;
@@ -70,14 +84,38 @@ static bool pairHit(Inst* p, Inst* q) {
         auto cols = [&](const Mask& q, std::vector<int>& c, int& a, int& b) { a = n; b = 0; for (int k = 0; k < n; k++) { if (q.simple) { c[k] = 0; continue; } int u = suelo((x0 + k + 0.5 - q.x) * q.ix + q.s->ox); bool ok = u >= q.s->l && u <= q.s->r && u >= 0 && u < q.s->w; c[k] = ok ? u : -1; if (ok) { a = std::min(a, k); b = k + 1; } } if (q.simple) { a = 0; b = n; } };
         int a0, b0, a1, b1; cols(m, cm, a0, b0); cols(w, cw, a1, b1); const int a = std::max(a0, a1), b = std::min(b0, b1); if (a >= b) return false;
         auto fila = [](const Mask& q, int y, const uint8_t*& f) { f = nullptr; if (q.simple) return true; int v = suelo((y + 0.5 - q.y) * q.iy + q.s->oy); if (v < q.s->t || v > q.s->b || v < 0 || v >= q.s->h) return false; if (q.bits) f = q.bits + v * q.stride; return true; };
+        const bool mm = maciza(m), mw = maciza(w);
+        auto pasoDe = [&](const Mask& q, bool lleno, const std::vector<int>& c) { if (q.simple || lleno || !q.bits || b - a < 2) return 1; const int d = c[a + 1] - c[a]; if (d != 1 && d != -1) return 0; for (int k = a + 2; k < b; k++) if (c[k] - c[k - 1] != d) return 0; return d; };
+        const int pm = pasoDe(m, mm, cm), pw = pasoDe(w, mw, cw);
         for (int y = y0; y < y1; y++) {
             const uint8_t *f, *g; if (!fila(m, y, f) || !fila(w, y, g)) continue;
+            if (mm) f = nullptr; if (mw) g = nullptr; if (!f && !g) return true;
             const int *u = cm.data(), *v = cw.data();
+            if (pm && pw) { for (int k = a; k < b; k += 24) { const int c = std::min(24, b - k); uint32_t r = f ? tramo(f, u[k], c, pm) : 0xFFFFFFFFu; if (r && g) r &= tramo(g, v[k], c, pw); if (r) return true; } continue; }
             for (int k = a; k < b; k++) { if (u[k] < 0 || v[k] < 0) continue; if ((!f || (f[u[k] >> 3] & (0x80 >> (u[k] & 7)))) && (!g || (g[v[k] >> 3] & (0x80 >> (v[k] & 7))))) return true; }
         }
         return false;
     }
-    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if ((m.simple || hit(m, x + 0.5, y + 0.5)) && (w.simple || hit(w, x + 0.5, y + 0.5))) return true;
+    // Alguno esta girado. Se mira antes el lado sin girar (columna y fila ya calculadas) y el girado solo donde el otro tiene pixel, con las mismas
+    // cuentas que hit pero con los productos por columna y por fila hechos una vez.
+    if (x1 <= x0 || y1 <= y0) return false; const int n = x1 - x0; static std::vector<double> T; if ((int)T.size() < 4 * n) T.resize(4 * n);
+    const Mask* L[2] = {&m, &w}; bool gir[2]; static std::vector<int> col; if ((int)col.size() < 2 * n) col.resize(2 * n);
+    for (int j = 0; j < 2; j++) { const Mask& q = *L[j]; gir[j] = !q.simple && !(q.n == 0 && q.c == 1); if (q.simple) continue;
+        for (int k = 0; k < n; k++) { const double dx = x0 + k + 0.5 - q.x; if (gir[j]) { T[2 * n * j + k] = dx * q.c; T[2 * n * j + n + k] = dx * q.n; } else { const int u = suelo(dx * q.ix + q.s->ox); col[n * j + k] = u >= q.s->l && u <= q.s->r && u >= 0 && u < q.s->w ? u : -1; } } }
+    const int o0 = gir[0] ? 1 : 0, ord[2] = {o0, 1 - o0};   // primero el que no gira
+    for (int y = y0; y < y1; y++) {
+        const uint8_t* f[2] = {nullptr, nullptr}; double yn[2] = {}, yc[2] = {}; bool fuera = false;
+        for (int j = 0; j < 2 && !fuera; j++) { const Mask& q = *L[j]; if (q.simple) continue; const double dy = y + 0.5 - q.y; if (gir[j]) { yn[j] = dy * q.n; yc[j] = dy * q.c; continue; }
+            const int v = suelo(dy * q.iy + q.s->oy); if (v < q.s->t || v > q.s->b || v < 0 || v >= q.s->h) fuera = true; else if (q.bits) f[j] = q.bits + v * q.stride; }
+        if (fuera) continue;
+        for (int k = 0; k < n; k++) { bool ok = true;
+            for (int i = 0; i < 2 && ok; i++) { const int j = ord[i]; const Mask& q = *L[j]; if (q.simple) continue;
+                if (!gir[j]) { const int u = col[n * j + k]; ok = u >= 0 && (!f[j] || (f[j][u >> 3] & (0x80 >> (u & 7)))); continue; }
+                const int u = suelo((T[2 * n * j + k] - yn[j]) * q.ix + q.s->ox); if (u < q.s->l || u > q.s->r || u < 0 || u >= q.s->w) { ok = false; continue; }
+                const int v = suelo((T[2 * n * j + n + k] + yc[j]) * q.iy + q.s->oy); if (v < q.s->t || v > q.s->b || v < 0 || v >= q.s->h) { ok = false; continue; }
+                ok = !q.bits || (q.bits[v * q.stride + (u >> 3)] & (0x80 >> (u & 7))); }
+            if (ok) return true; }
+    }
     return false;
 }
 struct Moved { Inst* i; float x, y; bool ok; float bb[4]; Moved(Inst* q, double nx, double ny) : i(q), x(q->x), y(q->y), ok(q->bbOk) { std::memcpy(bb, q->bb, sizeof bb); if ((float)nx != x || (float)ny != y) { q->x = (float)nx; q->y = (float)ny; q->bbOk = false; } } ~Moved() { i->x = x; i->y = y; i->bbOk = ok; std::memcpy(i->bb, bb, sizeof bb); } };

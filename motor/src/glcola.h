@@ -37,7 +37,9 @@ template <class F> static inline void mete(F f) {
 static inline void* copia(const void* d, size_t n) { void* p = gL[gA].dat.pide(n); std::memcpy(p, d, n); return p; }
 static inline float* reserva(size_t n) { return (float*)gL[gA].dat.pide(n * sizeof(float)); }
 #ifdef __vita__
-static int hiloGL(SceSize, void*) { for (;;) { gVe->wait(); corre(*gToca); gHecho->post(); } return 0; }
+extern "C" unsigned sceKernelGetProcessTimeLow(void);
+static volatile unsigned gUsHilo = 0, gUsGpu = 0, gUsEntrega = 0; static bool gMideGpu = false;   // us del hilo de OpenGL (total), esperando a la GPU y entregando
+static int hiloGL(SceSize, void*) { for (;;) { gVe->wait(); unsigned t = sceKernelGetProcessTimeLow(); corre(*gToca); gUsHilo += sceKernelGetProcessTimeLow() - t; gHecho->post(); } return 0; }
 static void arranca() { if (gHilo) return; gVe = new vs::SysSema; gHecho = new vs::SysSema; SceUID t = sceKernelCreateThread("de_gl", hiloGL, 0x10000100, 0x40000, 0, SCE_KERNEL_CPU_MASK_USER_2, nullptr); if (t < 0) return; sinc(); gHilo = true; sceKernelStartThread(t, 0, nullptr); }
 #endif
 }   // namespace cola
@@ -116,6 +118,7 @@ SINC(vglGetTexDataPointer)
 SINC(vglMemFree)
 SINC(vglSetSemanticBindingMode)
 #endif
+static inline void finGpu() { glFinish(); }   // la de verdad: se llama desde el hilo de OpenGL
 #undef glTexParameteri
 #define glTexParameteri q_glTexParameteri
 #undef glBindFramebuffer

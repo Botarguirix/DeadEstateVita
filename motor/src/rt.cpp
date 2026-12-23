@@ -113,7 +113,7 @@ void setGlobalB(int b, int k, const Value& v) { switch (b) { case B_view_enabled
 int Game::eventCode(int o, int type, int sub, int* own) { int k = type << 16 | sub; for (; o >= 0; o = objs[o].parent) { auto it = objs[o].ev.find(k); if (it != objs[o].ev.end()) { if (own) *own = o; return it->second; } } return -1; }
 void Game::runOn(int cd, Obj* s, Obj* o) { if (cd >= 0) execCode(cd, s, o, nullptr, 0); }
 bool gProf = false; std::unordered_map<int, std::pair<double, int>> gProfT;   // tiempo por codigo de evento
-void Game::runEvent(Inst* i, int type, int sub) { int own = -1, cd = eventCode(i->object, type, sub, &own); if (cd < 0) return; int a = evObj, b = evType, c = evSub; evObj = own; evType = type; evSub = sub; ++i->rc; if (gProf) { double t = nowMs(); runOn(cd, i, i); auto& p = gProfT[cd]; p.first += nowMs() - t; p.second++; } else runOn(cd, i, i); evObj = a; evType = b; evSub = c; Value::drop(V_OBJ, i); }
+void Game::runEvent(Inst* i, int type, int sub) { int own = -1, cd = eventCode(i->object, type, sub, &own); if (cd < 0) return; int a = evObj, b = evType, c = evSub; evObj = own; evType = type; evSub = sub; ++i->rc; if (gProf) { double t = nowMs(); runOn(cd, i, i); auto& p = gProfT[cd]; t = nowMs() - t; p.first += t; p.second++; if (t > 8 && gProf > 0) logf("[lento] %.0f ms %s\n", t, G.code[cd].name); } else runOn(cd, i, i); evObj = a; evType = b; evSub = c; Value::drop(V_OBJ, i); }
 void Game::eventAll(int type, int sub) {
     if (sub >= (int)evObjs[type].size()) return;
     static std::vector<std::vector<Inst*>> pool; static size_t lv = 0; if (pool.size() <= lv) pool.emplace_back(); size_t me = lv++; 
@@ -126,7 +126,14 @@ void Game::asyncEvent(int sub, std::vector<std::pair<const char*, Value>> kv) { 
 LayerRt* Game::layerById(int id) { for (auto& l : layers) if (l->id == id) return l.get(); return nullptr; }
 LayerRt* Game::layer(const Value& v) { if (v.isStr()) { for (auto& l : layers) if (l->name == v.s->s) return l.get(); return nullptr; } return v.isNum() ? layerById(v.ival()) : nullptr; }
 void Game::setActive(Inst* i, bool a) { if (i->active == a || i->dead) return; i->active = a; auto& l = byObj[i->object]; if (a) l.push_back(i); else l.erase(std::remove(l.begin(), l.end(), i), l.end()); if (l.size() < 2) objSello++; orderDirty = true; }
+namespace gfx { void preload(int tex); int supVivas(); }
+// pide en segundo plano las paginas de un sprite que va a verse; una vez por sala
+static void pideSprite(int k) {
+    static std::vector<int> hecho; if (k < 0 || k >= (int)G.sprites.size() || !G.sprites[k].alive) return; if ((int)hecho.size() <= k) hecho.resize(G.sprites.size(), -1);
+    if (hecho[k] == G.room) return; hecho[k] = G.room; int u = -1; for (int t : G.sprites[k].frames) if (t >= 0 && t < (int)G.tpag.size() && G.tpag[t].page != u) gfx::preload(u = G.tpag[t].page);
+}
 static Inst* rawInst(int obj, double x, double y, int id) {
+    pideSprite(G.objs[obj].sprite);
     ObjDef& o = G.objs[obj]; Inst* i = new Inst(); i->rc = 1; i->lay = &o.lay; i->id = id; i->object = obj; i->x = i->xprev = i->xstart = (float)x; i->y = i->yprev = i->ystart = (float)y; i->sprite = o.sprite; i->maskIdx = o.mask; i->visible = o.visible; i->solid = o.solid; i->persistent = o.persistent; i->depth = o.depth; i->seq = G.nextSeq++;
     i->f.reserve(o.lay.ids.size()); G.byId[id] = i; G.insts.push_back(i); G.byObj[obj].push_back(i); if (G.byObj[obj].size() < 2) G.objSello++; G.orderDirty = true; return i;
 }
@@ -149,7 +156,7 @@ void Game::enterRoom(int r) {
         for (Inst* i : insts) { byId.erase(i->id); i->dead = true; Value::drop(V_OBJ, i); }
         insts.clear(); graveyard.clear(); if (keep) { sr.layers = std::move(layers); saved[room] = std::move(sr); }
     }
-    nextRoom = -1; layers.clear(); room = r; RoomDef& R = rooms[r]; parseRoom(R); roomW = R.w; roomH = R.h; orderDirty = true; for (auto& l : byObj) l.clear(); objSello++;
+    nextRoom = -1; layers.clear(); room = r; RoomDef& R = rooms[r]; parseRoom(R); for (auto& l : R.layers) { if (l.type == 1) pideSprite(l.bg.sprite); for (auto& q : l.spr) pideSprite(q.sprite); } roomW = R.w; roomH = R.h; orderDirty = true; for (auto& l : byObj) l.clear(); objSello++;
     for (Inst* i : pers) { insts.push_back(i); if (i->active) byObj[i->object].push_back(i); } objSello++;
     std::vector<std::pair<Inst*, const RoomInst*>> fresh; auto sv = saved.find(r);
     if (sv != saved.end()) { layers = std::move(sv->second.layers); for (Inst* i : sv->second.insts) { insts.push_back(i); byId[i->id] = i; if (i->active) byObj[i->object].push_back(i); } objSello++; saved.erase(sv); }
@@ -161,7 +168,7 @@ void Game::enterRoom(int r) {
         if (R.cc >= 0) { static Inst* dum = nullptr; if (!dum) { dum = new Inst(); dum->rc = 1; dum->lay = new Layout(); } runOn(R.cc, dum, dum); }
     }
     int nr = nextRoom; nextRoom = -1; eventAll(7, 4); if (nr >= 0 && nextRoom < 0) nextRoom = nr; sweep();
-    logf("[sala] %d %s (antes %d): %d instancias, %.0f ms\n", r, R.name.c_str(), prev, (int)insts.size(), nowMs() - t);
+    extern int limpiaSup(); const int ls = limpiaSup(); logf("[sala] %d %s (antes %d): %d instancias, %.0f ms, %d superficies (%d liberadas)\n", r, R.name.c_str(), prev, (int)insts.size(), nowMs() - t, gfx::supVivas(), ls);
 }
 void initGlobals();
 void Game::start() {

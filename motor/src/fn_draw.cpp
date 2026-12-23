@@ -5,12 +5,16 @@
 #define NF(k) ((float)N(k))
 #define I(k) (k < n ? a[k].ival() : 0)
 #define S(k) cadRef(a[k])
-static uint32_t gCol = 0xFFFFFF, gFogCol = 0; static float gAlpha = 1; static int gFont = -1, gHal = 0, gVal = 0; static bool gFog = false; static int gUser = -1, gFogSh = -1; static float gFogLast[3] = {-1, -1, -1};
+static uint32_t gCol = 0xFFFFFF, gFogCol = 0; static float gAlpha = 1; int gFont = -1; static int gHal = 0, gVal = 0; static bool gFog = false; static int gUser = -1, gFogSh = -1; static float gFogLast[3] = {-1, -1, -1};
 static bool gMaskC[4] = {true, true, true, true}, gFilter = false; static int gPrec = 24;
 static std::vector<int> gShader;   // indice del juego -> programa (-2: sin compilar)
 extern int gShaderEsPc;
 #define SHD(...) #__VA_ARGS__
-static void st() {   // estado pendiente antes de dibujar: la niebla del juego es un tinte plano (silueta)
+// La imagen de la app no se pinta en la pantalla hasta que alguien mas dibuje en ella (el HUD) o acabe el fotograma: asi la pantalla se abre
+// una sola vez, en vez de abrirla, saltar a las superficies del HUD y volver a cargarla.
+static struct { bool on = false; int src = 0; float w, h, x, y, xs, ys; gfx::Estado e; } gDif; void pintaDiferido();
+static inline void antes() { if (gDif.on && !gfx::surfaceTarget()) pintaDiferido(); }
+static void st() { antes();   // estado pendiente antes de dibujar: la niebla del juego es un tinte plano (silueta)
     if (gUser >= 0) return;
     if (!gFog) { if (gfx::shaderCurrent() != -1) gfx::shaderSet(-1); return; }
     if (gFogSh == -1) { std::string log; gFogSh = gfx::shaderCreate(SHD(attribute vec3 in_Position; attribute vec4 in_Colour; attribute vec2 in_TextureCoord; varying vec2 v_vTexcoord; varying vec4 v_vColour; uniform mat4 gm_Matrices[5]; void main() { gl_Position = gm_Matrices[4] * vec4(in_Position.x, in_Position.y, in_Position.z, 1.0); v_vColour = in_Colour; v_vTexcoord = in_TextureCoord; }),
@@ -35,7 +39,7 @@ static bool frameOf(const Sprite& s, double img, Fr& f) { int c = nfr(s); if (!c
 static void put(const Fr& f, float x, float y, float l, float t, float r, float b, float u0, float v0, float u1, float v1, float ang, const uint32_t c[4], float al) {   // l..b: rectangulo local ya escalado
     if (al <= 0 && gUser < 0) return; st(); float xy[8];
     if (ang == 0) { xy[0] = x + l; xy[1] = y + t; xy[2] = x + r; xy[3] = y + t; xy[4] = x + r; xy[5] = y + b; xy[6] = x + l; xy[7] = y + b; }
-    else { float cs = (float)std::cos(ang * M_PI / 180), sn = (float)std::sin(ang * M_PI / 180); float px[4] = {l, r, r, l}, py[4] = {t, t, b, b}; for (int k = 0; k < 4; k++) { xy[k * 2] = x + px[k] * cs + py[k] * sn; xy[k * 2 + 1] = y - px[k] * sn + py[k] * cs; } }
+    else { static float ua = 0, cs = 1, sn = 0; if (ang != ua) { ua = ang; cs = (float)std::cos(ang * M_PI / 180); sn = (float)std::sin(ang * M_PI / 180); } float px[4] = {l, r, r, l}, py[4] = {t, t, b, b}; for (int k = 0; k < 4; k++) { xy[k * 2] = x + px[k] * cs + py[k] * sn; xy[k * 2 + 1] = y - px[k] * sn + py[k] * cs; } }
     float uv[8] = {u0, v0, u1, v0, u1, v1, u0, v1}; gfx::quad(f.tex, xy, uv, c, al);
 }
 static void sprDraw(const Sprite& s, double img, float x, float y, float xs, float ys, float ang, uint32_t col, float al) { Fr f; if (!frameOf(s, img, f)) return; uint32_t c[4] = {col, col, col, col}; put(f, x, y, (f.tx - s.ox) * xs, (f.ty - s.oy) * ys, (f.tx - s.ox + f.tw) * xs, (f.ty - s.oy + f.th) * ys, f.u, f.v, f.u + f.sw, f.v + f.sh, ang, c, al); }
@@ -98,8 +102,8 @@ FN(draw_set_valign) { gVal = I(0); return Value(); }
 FN(draw_get_halign) { return Value(gHal); }
 FN(draw_get_valign) { return Value(gVal); }
 FN(draw_set_circle_precision) { gPrec = std::min(64, std::max(4, I(0))); return Value(); }
-FN(draw_clear) { gfx::clearAlpha(I(0) & 0xFFFFFF, 1); return Value(); }
-FN(draw_clear_alpha) { gfx::clearAlpha((uint32_t)a[0].toI64() & 0xFFFFFF, NF(1)); return Value(); }
+FN(draw_clear) { antes(); gfx::clearAlpha(I(0) & 0xFFFFFF, 1); return Value(); }
+FN(draw_clear_alpha) { antes(); gfx::clearAlpha((uint32_t)a[0].toI64() & 0xFFFFFF, NF(1)); return Value(); }
 static Value rgb(double r, double g, double b) { auto q = [](double v) { return (uint32_t)std::min(255.0, std::max(0.0, v)); }; return Value(q(r) | q(g) << 8 | q(b) << 16); }
 FN(make_color_rgb) { return rgb(N(0), N(1), N(2)); }
 ALIAS(make_colour_rgb, make_color_rgb);
@@ -239,12 +243,64 @@ FN(font_get_size) { return Value(I(0) >= 0 && I(0) < (int)G.fonts.size() ? (doub
 FN(font_add_sprite_ext) { Font f; f.name = "_sprite_" + std::to_string(G.fonts.size()); f.size = 0; f.sx = f.sy = 1; f.tpag = -1; f.asc = 0; f.spr = I(0); f.prop = a[2].truthy(); f.sep = I(3); std::string s = S(1); int k = 0; for (size_t p = 0; p < s.size();) f.sprMap[nextCp(s, p)] = k++; G.fonts.push_back(std::move(f)); return Value((int)G.fonts.size() - 1); }
 
 // ---- superficies
-FN(surface_create) { return Value(sid(gfx::surfaceCreate(std::max(1, I(0)), std::max(1, I(1))))); }
+// Muchos objetos del juego no liberan sus superficies al desaparecer. En PC solo gastan memoria; en la Vita no caben mas de 48 a la vez. Al cambiar
+// de sala se liberan las de objetos que ya no existen, salvo que otro objeto vivo o una global las guarde.
+static std::unordered_map<int, int> gDueno;   // superficie -> id del objeto que la creo
+FN(surface_create) { const int h = gfx::surfaceCreate(std::max(1, I(0)), std::max(1, I(1))); if (h <= -1000 && c.self && c.self->kind == O_INST) gDueno[h] = ((Inst*)c.self)->id; return Value(sid(h)); }
+int limpiaSup() {
+    std::vector<int> v; for (auto it = gDueno.begin(); it != gDueno.end();) { if (!gfx::surfaceExists(it->first)) { it = gDueno.erase(it); continue; } if (!G.byId.count(it->second) && it->first != sh(Value(G.appSurf))) v.push_back(it->first); ++it; }
+    for (auto& s : G.saved) for (Inst* i : s.second.insts) for (size_t k = 0; k < v.size();) if (gDueno[v[k]] == i->id) v.erase(v.begin() + k); else k++;
+    if (v.empty()) return 0; static std::vector<int8_t> esSup; auto sup = [&](int id) { if ((int)esSup.size() <= id) esSup.resize(G.names.size() + 1, -1); int8_t& q = esSup[id]; if (q < 0) { std::string s = G.names[id]; for (char& ch : s) ch = (char)std::tolower((unsigned char)ch); q = s.find("surf") != std::string::npos; } return q == 1; };
+    auto mira = [&](Obj* o) { if (!o || !o->lay) return; for (size_t k = 0; k < o->f.size() && k < o->lay->ids.size(); k++) { const Value& x = o->f[k]; if (!x.isNum() || !sup(o->lay->ids[k])) continue; const int h = sh(x); for (size_t j = 0; j < v.size(); j++) if (v[j] == h) { v.erase(v.begin() + j); break; } } };
+    mira(G.global); for (Inst* i : G.insts) if (!i->dead) mira(i);
+    for (int h : v) { if (gDif.on && h == gDif.src) antes(); gfx::surfaceFree(h); gDueno.erase(h); } return (int)v.size();
+}
 FN(surface_exists) { int h = sh(a[0]); return Value(h && gfx::surfaceExists(h)); }
-FN(surface_free) { int h = sh(a[0]); if (h && I(0) != G.appSurf && gfx::surfaceExists(h)) gfx::surfaceFree(h); return Value(); }
-FN(surface_set_target) { int h = sh(a[0]); return Value(h && gfx::surfaceSetTarget(h)); }
-FN(surface_reset_target) { gfx::surfaceResetTarget(); return Value(true); }
-FN(surface_get_target) { int t = gfx::surfaceTarget(); return Value(t ? sid(t) : -1); }
+FN(surface_free) { int h = sh(a[0]); if (gDif.on && h == gDif.src) antes(); if (h && I(0) != G.appSurf && gfx::surfaceExists(h)) gfx::surfaceFree(h); return Value(); }
+// Cadena final del juego: imagen -> 1 (limite de color) -> 2 (copia) -> 3 (cambio de color, casi siempre a cero) -> 4 (del tamano de la pantalla)
+// -> pantalla. Cada paso es una pasada a pantalla completa. Aqui se apunta en vez de dibujar y, si nada mas cambia la imagen, se hace todo en una:
+// la imagen a la pantalla con el shader del limite. Nadie mas lee la 1, la 2 ni la 4; la 3 la lee staticMovieEffect: con el, se dibuja como siempre.
+static void surfDraw(int h, float l, float t, float w, float ht, float x, float y, float xs, float ys, float ang, uint32_t col, float al); static int prog(int k);
+static int shId(const char* n) { for (int k = 0; k < (int)G.shaderNames.size(); k++) if (G.shaderNames[k] == n) return k; return -2; }
+static struct { bool on = false, directo = false, lim = false; int pide = 0, s[5] = {}, alias2 = 0, alias3 = 0, src = 0; double cambio = 1; } gCad; bool gSinCadena = false;
+static int gShLim = -3, gShCam = -3;
+void cadenaEntra(Obj* self) {
+    gCad = {}; if (gSinCadena || !self) return; static const int id[5] = {0, G.nid("passSurface1"), G.nid("passSurface2"), G.nid("passSurface3"), G.nid("passSurface4")}, nc = G.nid("crtFilter");
+    if (gShLim == -3) { gShLim = shId("shLimitColor"); gShCam = shId("shSwapAmount"); }
+    gCad.on = true; for (int k = 1; k < 5; k++) gCad.s[k] = sh(getVar(self, id[k])); if (getVar(G.global, nc).truthy()) gCad.s[4] = 0;
+    static const int peli = [] { auto it = G.assetIdx.find("staticMovieEffect"); return it == G.assetIdx.end() ? -1 : it->second; }(); if (peli >= 0) for (int o : G.vivos(peli)) for (Inst* i : G.byObj[o]) if (!i->dead) gCad.s[3] = 0;
+}
+void cadenaSale() { gCad = {}; }
+static void cadPinta1() {   // hace falta la 1 de verdad
+    if (!gCad.lim) return; gCad.lim = false; float w, h; { int x, y; if (!gfx::surfaceSize(gCad.src, x, y)) return; w = (float)x; h = (float)y; }
+    if (!gfx::surfaceSetTarget(gCad.s[1])) return; const int u = gUser; gUser = gShLim; gfx::shaderSet(prog(gShLim)); surfDraw(gCad.src, 0, 0, w, h, 0, 0, 1, 1, 0, 0xFFFFFF, 1); gfx::surfaceResetTarget(); gUser = u; gfx::shaderSet(u >= 0 ? prog(u) : -1);
+}
+static int cadReal(int s) { if (!gCad.on) return s; if (s && s == gCad.s[3] && gCad.alias3) s = gCad.alias3; if (s && s == gCad.s[2] && gCad.alias2) s = gCad.alias2; return s; }
+// draw_surface dentro de la cadena. Devuelve verdadero si no hay que dibujar nada.
+static bool cadCopia(int& s, bool entera) {
+    s = cadReal(s); const int p = gCad.pide;
+    if (p == 1 && entera && gUser == gShLim && s != gCad.s[1]) { gCad.lim = true; gCad.src = s; return true; }
+    if (p == 2 && entera && gUser < 0) { gCad.alias2 = s; return true; }
+    if (p == 3 && entera && (gUser < 0 || (gUser == gShCam && gCad.cambio == 0))) { gCad.alias3 = s; return true; }
+    if (s == gCad.s[1]) cadPinta1();
+    if (p) { gCad.pide = 0; gfx::surfaceSetTarget(gCad.s[p]); }   // no es una copia: como siempre
+    return false;
+}
+// Superficie del HUD que este fotograma no se vuelve a pintar. Dentro puede haber otras (la cache del texto de la vida) que si se pintan: la pila
+// recuerda cuales son mudas.
+static int gMudo = 0; static std::vector<char> gMudoPila; bool hudMudo(Ctx& c, int h);
+FN(surface_set_target) {
+    if (gMudo) { const bool m = I(0) == gMudo; int q = sh(a[0]); gfx::vacia(); gfx::setDiscard(false); if (!m && !(q && gfx::surfaceSetTarget(q))) { gfx::setDiscard(gMudoPila.back()); return Value(false); } gMudoPila.push_back(m); if (m) gfx::setDiscard(true); return Value(true); }
+    if (!gfx::discarding() && hudMudo(c, I(0))) { gfx::vacia(); gMudo = I(0); gMudoPila.assign(1, 1); gfx::setDiscard(true); return Value(true); }
+    int h = sh(a[0]); if (gDif.on && h == gDif.src) antes();
+    if (gCad.on && h && gfx::surfaceExists(h) && !gfx::surfaceTarget()) for (int k = 1; k < 5; k++) if (h == gCad.s[k]) {
+        int w = 0, q = 0; if (k == 4 && !(gfx::surfaceSize(h, w, q) && w == G.cfg.w && q == G.cfg.h)) break;
+        gCad.pide = k; return Value(true);
+    }
+    return Value(h && gfx::surfaceSetTarget(h));
+}
+FN(surface_reset_target) { if (gMudo) { gfx::vacia(); gfx::setDiscard(false); if (!gMudoPila.back()) gfx::surfaceResetTarget(); gMudoPila.pop_back(); if (gMudoPila.empty()) gMudo = 0; else if (gMudoPila.back()) gfx::setDiscard(true); return Value(true); } if (gCad.pide) { gCad.pide = 0; return Value(true); } gfx::surfaceResetTarget(); return Value(true); }
+FN(surface_get_target) { if (gMudo && gMudoPila.back()) return Value(gMudo); int t = gfx::surfaceTarget(); return Value(t ? sid(t) : -1); }
 FN(surface_get_width) { int w = 0, h = 0; gfx::surfaceSize(sh(a[0]), w, h); return Value(w); }
 FN(surface_get_height) { int w = 0, h = 0; gfx::surfaceSize(sh(a[0]), w, h); return Value(h); }
 FN(surface_get_texture) { return Value(sh(a[0])); }
@@ -252,10 +308,34 @@ FN(surface_getpixel) { return Value(gfx::surfaceGetPixel(sh(a[0]), I(1), I(2)));
 FN(surface_resize) { int w = std::max(1, I(1)), h = std::max(1, I(2)), k = sh(a[0]), ow, oh; if (I(0) == G.appSurf) { G.appW = w; G.appH = h; return Value(); } if (!gfx::surfaceSize(k, ow, oh)) return Value(); if (ow != w || oh != h) gfx::surfaceReplace(k, w, h); return Value(); }
 static void surfDraw(int h, float l, float t, float w, float ht, float x, float y, float xs, float ys, float ang, uint32_t col, float al) { if (!h || !gfx::surfaceExists(h)) return; Fr f{h, 0, 0, 0, 0, 0, 0, 0, 0}; uint32_t c[4] = {col, col, col, col}; put(f, x, y, 0, 0, w * xs, ht * ys, l, t, l + w, t + ht, ang, c, al); }
 static bool ssz(const Value& v, float& w, float& h) { int x, y; if (!gfx::surfaceSize(sh(v), x, y)) return false; w = (float)x; h = (float)y; return true; }
-FN(draw_surface) { float w, h; if (ssz(a[0], w, h)) surfDraw(sh(a[0]), 0, 0, w, h, NF(1), NF(2), 1, 1, 0, 0xFFFFFF, gAlpha); return Value(); }
-FN(draw_surface_ext) { float w, h; if (ssz(a[0], w, h)) surfDraw(sh(a[0]), 0, 0, w, h, NF(1), NF(2), NF(3), NF(4), NF(5), I(6) & 0xFFFFFF, NF(7)); return Value(); }
+// Sombra y luz: el juego copia la capa a otra superficie (con o sin color minimo) y esa la pinta con el tramado. Aqui las dos cosas en una pasada, con
+// las mismas cuentas: copiar sobre vacio con mezcla normal deja el color por su alfa y el alfa al cuadrado.
+static int gCapaSh = -1;
+void pintaCapa(int id, float x, float y, float al, float tw, float th, float p1, float p2, float set, const float* lim) {
+    const int h = sh(Value(id)); int w = 0, q = 0; if (!gfx::surfaceSize(h, w, q)) return;
+    if (gCapaSh == -1) { std::string log; gCapaSh = gfx::shaderCreate(SHD(attribute vec3 in_Position; attribute vec4 in_Colour; attribute vec2 in_TextureCoord; varying vec2 v_vTexcoord; varying vec4 v_vColour; uniform mat4 gm_Matrices[5]; void main() { gl_Position = gm_Matrices[4] * vec4(in_Position.x, in_Position.y, in_Position.z, 1.0); v_vColour = in_Colour; v_vTexcoord = in_TextureCoord; }),
+        std::string("precision highp float; ") + SHD(varying vec2 v_vTexcoord; varying vec4 v_vColour; uniform sampler2D gm_BaseTexture; uniform vec2 texSize; uniform float pass1; uniform float pass2; uniform float set; uniform vec4 lim; void main() { vec4 t = max(texture2D(gm_BaseTexture, v_vTexcoord), vec4(lim.rgb, 0.0)); t.a = min(t.a, lim.a); vec4 c = v_vColour * vec4(t.rgb * t.a, t.a * t.a); vec2 o = step(0.5, fract(v_vTexcoord * texSize * 0.5)); float k = c.a <= pass2 ? 1.0 - abs(o.x - o.y) : (c.a < pass1 ? (1.0 - o.x) * (1.0 - o.y) : 0.0); if (k > 0.5) c.a *= set; gl_FragColor = c; }), log);
+        if (gCapaSh < 0) { logf("[shader] capa: %s\n", log.c_str()); gCapaSh = -2; } else gfx::shaderAlfaSimple(gCapaSh); }
+    if (gCapaSh < 0) return;
+    gfx::shaderSet(gCapaSh); auto u = [&](const char* n, const float* v, int k) { gfx::shaderUniformF(gfx::shaderUniform(gCapaSh, n), v, k); }; const float ts[2] = {tw, th}; u("texSize", ts, 2); u("pass1", &p1, 1); u("pass2", &p2, 1); u("set", &set, 1); u("lim", lim, 4);
+    const int g = gUser; gUser = 0; surfDraw(h, 0, 0, (float)w, (float)q, x, y, 1, 1, 0, 0xFFFFFF, al); gUser = g; gfx::shaderSet(g >= 0 ? prog(g) : -1);
+}
+bool hayCapa() { if (gCapaSh == -1) { static const float l[4] = {0, 0, 0, 1}; const int s = gfx::surfaceCreate(4, 4); pintaCapa(sid(s), 0, 0, 0, 4, 4, 0, 0, 0, l); gfx::surfaceFree(s); } return gCapaSh >= 0; }
+void (*gPrevio)() = nullptr;   // capas que se componen antes de abrir la escena principal
+void pintaDiferido() {
+    if (!gDif.on) return; gDif.on = false; const int u = gUser, p = gfx::shaderCurrent(); const gfx::Estado e = gfx::estado(); bool m = true; for (bool q : gMaskC) m = m && q; if (!m) gfx::colorMask(true, true, true, true);
+    gfx::estado(gDif.e); gUser = gShLim; gfx::shaderSet(prog(gShLim)); surfDraw(gDif.src, 0, 0, gDif.w, gDif.h, gDif.x, gDif.y, gDif.xs, gDif.ys, 0, 0xFFFFFF, 1);
+    gfx::estado(e); gUser = u; gfx::shaderSet(p); if (!m) gfx::colorMask(gMaskC[0], gMaskC[1], gMaskC[2], gMaskC[3]);
+}
+FN(draw_surface) { float w, h; if (!ssz(a[0], w, h)) return Value(); int s = sh(a[0]);
+    if (gCad.on) { int tw = 0, th = 0; const bool en = gCad.pide && gfx::surfaceSize(gCad.s[gCad.pide], tw, th) && tw == (int)w && th == (int)h && NF(1) == 0 && NF(2) == 0 && gAlpha == 1; if (cadCopia(s, en)) return Value(); }
+    surfDraw(s, 0, 0, w, h, NF(1), NF(2), 1, 1, 0, 0xFFFFFF, gAlpha); return Value(); }
+FN(draw_surface_ext) { float w, h; if (gCad.directo && sh(a[0]) == gCad.s[4]) return Value(); if (ssz(a[0], w, h)) surfDraw(sh(a[0]), 0, 0, w, h, NF(1), NF(2), NF(3), NF(4), NF(5), I(6) & 0xFFFFFF, NF(7)); return Value(); }
 FN(draw_surface_stretched) { float w, h; if (ssz(a[0], w, h)) surfDraw(sh(a[0]), 0, 0, w, h, NF(1), NF(2), NF(3) / w, NF(4) / h, 0, 0xFFFFFF, gAlpha); return Value(); }
-FN(draw_surface_stretched_ext) { float w, h; if (ssz(a[0], w, h)) surfDraw(sh(a[0]), 0, 0, w, h, NF(1), NF(2), NF(3) / w, NF(4) / h, 0, I(5) & 0xFFFFFF, NF(6)); return Value(); }
+FN(draw_surface_stretched_ext) { float w, h; int s = sh(a[0]);
+    if (gCad.on) { s = cadReal(s); if (gCad.pide == 4) gCad.directo = true;
+        if (s == gCad.s[1] && gCad.lim) { if (gCad.directo && gUser < 0) { s = gCad.src; if (ssz(a[0], w, h)) { gDif = {true, s, w, h, NF(1), NF(2), NF(3) / w, NF(4) / h, gfx::estado()}; static const bool ya = std::getenv("DE_SINDIFERIR") != nullptr; if (ya) antes(); } return Value(); } cadPinta1(); } }
+    if (ssz(a[0], w, h)) surfDraw(s, 0, 0, w, h, NF(1), NF(2), NF(3) / w, NF(4) / h, 0, I(5) & 0xFFFFFF, NF(6)); return Value(); }
 FN(draw_surface_part) { surfDraw(sh(a[0]), NF(1), NF(2), NF(3), NF(4), NF(5), NF(6), 1, 1, 0, 0xFFFFFF, gAlpha); return Value(); }
 FN(draw_surface_part_ext) { surfDraw(sh(a[0]), NF(1), NF(2), NF(3), NF(4), NF(5), NF(6), NF(7), NF(8), 0, I(9) & 0xFFFFFF, NF(10)); return Value(); }
 FN(surface_copy) { float w, h; int d = sh(a[0]); if (d && ssz(a[3], w, h) && gfx::surfaceSetTarget(d)) { int u = gUser; bool fg = gFog; gUser = -1; gFog = false; gfx::setBlendExt(2, 1); surfDraw(sh(a[3]), 0, 0, w, h, NF(1), NF(2), 1, 1, 0, 0xFFFFFF, 1); gfx::setBlend(0); gFog = fg; gUser = u; if (u >= 0) gfx::shaderSet(gShader[u]); gfx::surfaceResetTarget(); } return Value(); }
@@ -277,6 +357,18 @@ static std::string outlineFs() {
         "else n = en(p + vec2(size.x, 0.0)) + en(p - vec2(size.x, 0.0)) + en(p + vec2(0.0, size.y)) + en(p - vec2(0.0, size.y));\n"
         "if (n * v_vColour.a > max(tol, 0.0005)) c = vec4(oColor, 1.0); } gl_FragColor = c; }");
 }
+// Tramado de las sombras, equivalente al original con menos cuentas: solo importa si la columna y la fila son pares, y eso es la mitad
+// fraccionaria de la posicion entre dos. El original costaba unos 2 ms por pasada en la Vita.
+static std::string tramaFs() {
+    return std::string("precision highp float; varying vec2 v_vTexcoord; varying vec4 v_vColour; uniform vec2 texSize; uniform float pass1; uniform float pass2; uniform float set;\n"
+        "void main() { vec4 c = v_vColour * texture2D(gm_BaseTexture, v_vTexcoord); vec2 o = step(0.5, fract(v_vTexcoord * texSize * 0.5));\n"
+        "float k = c.a <= pass2 ? 1.0 - abs(o.x - o.y) : (c.a < pass1 ? (1.0 - o.x) * (1.0 - o.y) : 0.0); if (k > 0.5) c.a *= set; gl_FragColor = c; }").insert(0, 
+#ifdef __vita__
+        "uniform sampler2D gm_BaseTexture; ");
+#else
+        "uniform sampler2D gm_BaseTexture;\n");
+#endif
+}
 static int prog(int k) {
     if (gShader.empty()) gShader.assign(G.shaderNames.size(), -2); if (k < 0 || k >= (int)gShader.size()) return -1; if (gShader[k] != -2) return gShader[k];
     uint32_t p = G.d.at("SHDR", k); 
@@ -286,11 +378,12 @@ static int prog(int k) {
     std::string v = G.d.s(G.d.u(p + 16)), f = G.d.s(G.d.u(p + 20));
 #endif
     if (G.shaderNames[k] == "sh_outline" && !std::getenv("DE_ORIG")) f = outlineFs();
-    std::string log; double t = nowMs(); gShader[k] = gfx::shaderCreate(v, f, log); if (G.shaderNames[k] == "sh_outline" && !std::getenv("DE_ORIG")) gfx::gProgLineal = gShader[k]; logf("[shader] %s: %s (%.0f ms) %s\n", G.shaderNames[k].c_str(), gShader[k] >= 0 ? "ok" : "FALLO", nowMs() - t, gShader[k] < 0 ? log.c_str() : ""); return gShader[k];
+    if (G.shaderNames[k] == "shShadowDither" && !std::getenv("DE_ORIG")) f = tramaFs();
+    std::string log; double t = nowMs(); gShader[k] = gfx::shaderCreate(v, f, log); if (G.shaderNames[k] == "sh_outline" && !std::getenv("DE_ORIG")) gfx::gProgLineal = gShader[k]; for (const char* z : {"shSwap", "shSwapAmount", "shSwapColors", "shShadowDither", "shLightLimit"}) if (G.shaderNames[k] == z) gfx::shaderAlfaSimple(gShader[k]); logf("[shader] %s: %s (%.0f ms) %s\n", G.shaderNames[k].c_str(), gShader[k] >= 0 ? "ok" : "FALLO", nowMs() - t, gShader[k] < 0 ? log.c_str() : ""); return gShader[k];
 }
 void warmShaders() { for (int k = 0; k < (int)G.shaderNames.size(); k++) prog(k); }
 std::unordered_map<int, bool> gShOff;   // pruebas: shaders desactivados (guion)
-FN(shader_set) { if (!gShOff.empty() && gShOff.count(I(0))) return Value(); int p = prog(I(0)); if (p >= 0) { gUser = I(0); gfx::shaderSet(p); } return Value(); }
+FN(shader_set) { static const char* sinSh = std::getenv("DE_SINSH"); if (sinSh && I(0) >= 0 && I(0) < (int)G.shaderNames.size() && G.shaderNames[I(0)] == sinSh) return Value(); if (!gShOff.empty() && gShOff.count(I(0))) return Value(); int p = prog(I(0)); if (p >= 0) { gUser = I(0); gfx::shaderSet(p); } return Value(); }
 FN(shader_reset) { gUser = -1; gfx::shaderSet(-1); return Value(); }
 FN(shader_current) { return Value(gUser); }
 FN(shaders_are_supported) { return Value(true); }
@@ -298,7 +391,7 @@ FN(shader_is_compiled) { return Value(prog(I(0)) >= 0); }
 FN(shader_get_name) { return Value(I(0) >= 0 && I(0) < (int)G.shaderNames.size() ? G.shaderNames[I(0)] : std::string("<undefined>")); }
 FN(shader_get_uniform) { int p = prog(I(0)); return Value(p >= 0 ? gfx::shaderUniform(p, S(1)) : -1); }
 FN(shader_get_sampler_index) { int p = prog(I(0)); return Value(p >= 0 ? gfx::shaderUniform(p, S(1)) : -1); }
-FN(shader_set_uniform_f) { if (gUser < 0) return Value(); if (gfx::gTraza) { logf("[uni] %s loc %d:", G.shaderNames[gUser].c_str(), I(0)); for (int k = 1; k < n; k++) logf(" %g", NF(k)); logf("\n"); } float v[4]; int m = std::min(4, n - 1); for (int k = 0; k < m; k++) v[k] = NF(k + 1); gfx::shaderUniformF(I(0), v, m); return Value(); }
+FN(shader_set_uniform_f) { if (gUser < 0) return Value(); if (gCad.on && gUser == gShCam && n > 1 && I(0) == gfx::shaderUniform(prog(gShCam), "swapAmount")) gCad.cambio = NF(1); if (gfx::gTraza) { logf("[uni] %s loc %d:", G.shaderNames[gUser].c_str(), I(0)); for (int k = 1; k < n; k++) logf(" %g", NF(k)); logf("\n"); } float v[4]; int m = std::min(4, n - 1); for (int k = 0; k < m; k++) v[k] = NF(k + 1); gfx::shaderUniformF(I(0), v, m); return Value(); }
 FN(shader_set_uniform_i) { if (gUser < 0) return Value(); float v[4]; int m = std::min(4, n - 1); for (int k = 0; k < m; k++) v[k] = NF(k + 1); gfx::shaderUniformF(I(0), v, m); return Value(); }
 FN(shader_set_uniform_f_array) { if (gUser < 0 || !a[1].isArr()) return Value(); std::vector<float> v; for (auto& q : a[1].a->v) v.push_back((float)q.num()); gfx::shaderUniformArr(I(0), v.data(), (int)v.size()); return Value(); }
 FN(texture_set_stage) { gfx::texStage(I(0), I(1)); return Value(); }
@@ -310,13 +403,15 @@ FN(display_get_width) { return Value(G.cfg.w); }
 FN(display_get_height) { return Value(G.cfg.h); }
 FN(window_get_x) { return Value(0); }
 FN(window_get_y) { return Value(0); }
-FN(window_get_fullscreen) { return Value(false); }
+// El juego compara esto con su ajuste en cada fotograma: si no coincide, vacia la cache de textos y los rehace todos.
+static bool gPantCompleta = false; FN(window_get_fullscreen) { return Value(gPantCompleta); }
+FN(window_set_fullscreen) { gPantCompleta = a[0].truthy(); return Value(); }
 FN(window_has_focus) { return Value(true); }
 FN(display_get_gui_width) { return Value(G.guiW); }
 FN(display_get_gui_height) { return Value(G.guiH); }
 static void guiCam() { gfx::setCamera(0, 0, G.guiW, G.guiH, 0, 0, G.cfg.w, G.cfg.h, 0); }
 static bool gInGui = false;
-FN(display_set_gui_size) { G.guiW = N(0) > 0 ? N(0) : G.cfg.w; G.guiH = N(1) > 0 ? N(1) : G.cfg.h; if (gInGui && !gfx::surfaceTarget()) guiCam(); return Value(); }
+FN(display_set_gui_size) { antes(); G.guiW = N(0) > 0 ? N(0) : G.cfg.w; G.guiH = N(1) > 0 ? N(1) : G.cfg.h; if (gInGui && !gfx::surfaceTarget()) guiCam(); return Value(); }
 FN(display_set_gui_maximise) { return Value(); }
 FN(application_surface_draw_enable) { G.appDraw = a[0].truthy(); return Value(); }
 FN(application_get_position) { ArrObj* r = newArr(4); r->v[0] = r->v[1] = Value(0); r->v[2] = Value(G.cfg.w); r->v[3] = Value(G.cfg.h); return Value(r); }
@@ -328,6 +423,7 @@ static void resetState() { gfx::setBlend(0); gfx::colorMask(true, true, true, tr
 static void drawBg(LayerRt* l) { BgEl& b = l->bg; if (!b.visible) return; float al = (b.col >> 24) / 255.f; uint32_t col = b.col & 0xFFFFFF; if (b.sprite < 0) { double r[4]; if (!gfx::cameraRect(r)) return; uint32_t c[4] = {col, col, col, col}; rect((float)r[0], (float)r[1], (float)r[2], (float)r[3], c, al); return; } if (b.sprite >= (int)G.sprites.size()) return; const Sprite& s = G.sprites[b.sprite]; if (b.stretch) { stretched(&G.sprites[b.sprite], b.frame, 0, 0, (float)G.roomW, (float)G.roomH, col, al); return; } if (b.htile || b.vtile) tiled(s, b.frame, l->x + s.ox, l->y + s.oy, b.xs, b.ys, col, al, b.htile, b.vtile); else sprDraw(s, b.frame, l->x + s.ox * b.xs, l->y + s.oy * b.ys, b.xs, b.ys, 0, col, al); }
 void Game::draw() {
     int h = sh(Value(appSurf)), ow = 0, oh = 0; if (!gfx::surfaceSize(h, ow, oh)) { gfx::gEscenas = 8; appSurf = sid(gfx::surfaceCreate(appW, appH)); gfx::gEscenas = 0; h = sh(Value(appSurf)); } else if (ow != appW || oh != appH) gfx::surfaceReplace(h, appW, appH);
+    if (gPrevio) { resetState(); gfx::setFilter(false); gPrevio(); while (gfx::surfaceTarget()) gfx::surfaceResetTarget(); }
     resetState(); gfx::setFilter(false); gfx::surfaceSetTarget(h); gfx::clearAlpha(0, 1);
     Camera* cm = viewOn && viewVis[0] ? cams.get(viewCam[0]) : nullptr; if (cm && cm->w > 0 && cm->h > 0) gfx::setCamera(cm->x, cm->y, cm->w, cm->h, 0, 0, appW, appH, cm->ang); else gfx::setCamera(0, 0, roomW, roomH, 0, 0, appW, appH, 0);
     std::unordered_map<int, bool> hid; for (auto& l : layers) if (!l->visible) hid[l->id] = true;
@@ -339,5 +435,5 @@ void Game::draw() {
     while (gfx::surfaceTarget()) gfx::surfaceResetTarget();
     resetState(); gfx::setCamera(0, 0, cfg.w, cfg.h, 0, 0, cfg.w, cfg.h, 0); if (appDraw) { gfx::setBlendExt(2, 1); surfDraw(h, 0, 0, (float)appW, (float)appH, 0, 0, (float)cfg.w / appW, (float)cfg.h / appH, 0, 0xFFFFFF, 1); gfx::setBlend(0); }
     gInGui = true; guiCam(); collect(false); it.swap(gItems); for (int sub : {74, 64, 75}) if (sub < (int)evObjs[8].size() && !evObjs[8][sub].empty()) for (auto& q : it) { Inst* i = (Inst*)q.p; if (!i->dead && i->active) runEvent(i, 8, sub); } for (auto& q : it) Value::drop(V_OBJ, (Inst*)q.p); gInGui = false;
-    while (gfx::surfaceTarget()) gfx::surfaceResetTarget(); resetState(); sweep();
+    while (gfx::surfaceTarget()) gfx::surfaceResetTarget(); pintaDiferido(); resetState(); sweep();
 }

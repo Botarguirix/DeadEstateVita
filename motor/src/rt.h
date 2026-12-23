@@ -106,7 +106,7 @@ struct Game {
     void spriteBox(const Inst* i, float bb[4]); const float* bbox(Inst* i); int maskOf(const Inst* i) const { return i->maskIdx >= 0 ? i->maskIdx : i->sprite; }
 };
 extern Game G;
-void logf(const char* f, ...);
+__attribute__((cold)) void logf(const char* f, ...);
 void registerFn(const char* name, Fn f); Fn findFn(const std::string& n);
 struct Reg { Reg(const char* n, Fn f) { registerFn(n, f); } };
 #define FN(NM) static Value fn_##NM(Ctx& c, Value* a, int n); static Reg reg_##NM(#NM, fn_##NM); static Value fn_##NM([[maybe_unused]] Ctx& c, [[maybe_unused]] Value* a, [[maybe_unused]] int n)

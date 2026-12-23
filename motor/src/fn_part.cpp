@@ -27,7 +27,8 @@ static void update(PSys& s) {
     s.p.erase(std::remove_if(s.p.begin(), s.p.end(), [](const Part& q) { return q.age > q.life; }), s.p.end());
     for (auto& e : s.e) if (e && e->num && e->type >= 0) burst(s, *e, e->type, e->num);
 }
-static void drawSys(PSys& s) {
+void pintaDiferido();
+static void drawSys(PSys& s) { if (!gfx::surfaceTarget()) pintaDiferido();
     bool add = false; int m = (int)s.p.size(); for (int j = 0; j < m; j++) { const Part& q = s.p[s.oldNew ? j : m - 1 - j]; PType* t = T.get(q.type); if (!t) continue; float f = (float)q.age / q.life; float al = f < .5f ? t->al[0] + (t->al[1] - t->al[0]) * f * 2 : t->al[1] + (t->al[2] - t->al[1]) * (f - .5f) * 2; uint32_t c = q.col; if (t->cmode == 2) c = mixCol(t->c[0], t->c[1], f); else if (t->cmode == 3) c = f < .5f ? mixCol(t->c[0], t->c[1], f * 2) : mixCol(t->c[1], t->c[2], (f - .5f) * 2);
         if (al <= 0) continue; if (t->add != add) { add = t->add; gfx::setBlend(add ? 1 : 0); }
         float sc = wig(q, t->sx.wig), xs = (q.sx + sc) * t->xs, ys = (q.sy + (t->split ? wig(q, t->sy.wig) : sc)) * t->ys, an = q.ang + wig(q, t->ang.wig) + (t->rel ? q.dir : 0);
@@ -78,7 +79,8 @@ FN(part_system_position) { PS; s->x = NF(1); s->y = NF(2); return Value(); }
 FN(part_system_automatic_draw) { PS; s->drw = a[1].truthy(); return Value(); }
 FN(part_system_automatic_update) { PS; s->upd = a[1].truthy(); return Value(); }
 FN(part_system_draw_order) { PS; s->oldNew = a[1].truthy(); return Value(); }
-FN(part_system_drawit) { PS; drawSys(*s); return Value(); }
+bool sinFrasco();
+FN(part_system_drawit) { if (sinFrasco()) return Value(); PS; drawSys(*s); return Value(); }
 FN(part_system_update) { PS; update(*s); return Value(); }
 FN(part_particles_create) { PS; spawn(*s, NF(1), NF(2), I(3), I(4), 0, false); return Value(); }
 FN(part_particles_create_color) { PS; spawn(*s, NF(1), NF(2), I(3), I(5), I(4) & 0xFFFFFF, true); return Value(); }
