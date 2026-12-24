@@ -137,10 +137,14 @@ static Inst* rawInst(int obj, double x, double y, int id) {
     ObjDef& o = G.objs[obj]; Inst* i = new Inst(); i->rc = 1; i->lay = &o.lay; i->id = id; i->object = obj; i->x = i->xprev = i->xstart = (float)x; i->y = i->yprev = i->ystart = (float)y; i->sprite = o.sprite; i->maskIdx = o.mask; i->visible = o.visible; i->solid = o.solid; i->persistent = o.persistent; i->depth = o.depth; i->seq = G.nextSeq++;
     i->f.reserve(o.lay.ids.size()); G.byId[id] = i; G.insts.push_back(i); G.byObj[obj].push_back(i); if (G.byObj[obj].size() < 2) G.objSello++; G.orderDirty = true; return i;
 }
+Obj* gIniciales = nullptr;   // struct del ultimo argumento de instance_create_*: entra despues de PreCreate y antes de Create, como en GameMaker
 Inst* Game::create(double x, double y, int obj, int lay, double dep, bool withLayer, const RoomInst*, bool run) {
+    Obj* ini = gIniciales; gIniciales = nullptr;
     if (obj < 0 || obj >= (int)objs.size()) { logf("[gml] crear objeto %d inexistente\n", obj); return nullptr; }
     Inst* i = rawInst(obj, x, y, nextId++); i->depth = dep; i->layer = lay; if (withLayer) if (LayerRt* l = layerById(lay)) i->depth = l->depth;
-    if (run) { runEvent(i, 14, 0); runEvent(i, 0, 0); i->created = true; } return i;
+    if (run) { runEvent(i, 14, 0);
+        if (ini && ini->lay) for (size_t k = 0; k < ini->lay->ids.size() && k < ini->f.size(); k++) if (ini->f[k].t != V_UNSET) setVar(i, ini->lay->ids[k], ini->f[k]);
+        runEvent(i, 0, 0); i->created = true; } return i;
 }
 void Game::destroy(Inst* i, bool ev) { if (i->dead) return; if (ev) { static std::vector<Inst*> en; if (std::find(en.begin(), en.end(), i) != en.end()) return; en.push_back(i); runEvent(i, 1, 0); en.erase(std::remove(en.begin(), en.end(), i), en.end()); if (i->dead) return; } runEvent(i, 12, 0); if (i->dead) return; i->dead = true; auto& l = byObj[i->object]; l.erase(std::remove(l.begin(), l.end(), i), l.end()); objSello++; graveyard.push_back(i); }
 void Game::sweep() { if (graveyard.empty()) return; insts.erase(std::remove_if(insts.begin(), insts.end(), [](Inst* i) { return i->dead; }), insts.end()); for (size_t k = 0; k < graveyard.size(); k++) { Inst* i = graveyard[k]; auto it = byId.find(i->id); if (it != byId.end() && it->second == i) byId.erase(it); } std::vector<Inst*> g; g.swap(graveyard); for (Inst* i : g) Value::drop(V_OBJ, i); orderDirty = true; }

@@ -24,7 +24,15 @@ bool Game::load(std::string& err) {
         s.bboxMode = d.i(p + 40); s.sep = d.i(p + 44); s.ox = d.i(p + 48); s.oy = d.i(p + 52); s.speed = 1; s.speedType = 1; uint32_t q = p + 56;
         if (d.i(q) == -1) { int ver = d.i(q + 4), ty = d.i(q + 8); s.speed = d.f(q + 12); s.speedType = d.i(q + 16); q += 20; if (ver >= 2) q += 4; if (ver >= 3) q += 4; if (ty != 0) { logf("[datos] sprite %s de tipo %d\n", s.name.c_str(), ty); sprites.push_back(s); continue; } }
         uint32_t c2 = d.u(q); q += 4; for (uint32_t j = 0; j < c2; j++, q += 4) { auto it = tp.find(d.u(q)); s.frames.push_back(it == tp.end() ? -1 : it->second); }
-        s.nmask = d.i(q); s.masks = q + 4; assetIdx[s.name] = (int)k; sprites.push_back(std::move(s));
+        s.nmask = d.i(q); s.masks = q + 4;
+        // El juego guarda cada mascara recortada a la caja del sprite (formato de GameMaker 2024.6): se extiende al tamano completo, que es como
+        // se consulta. Leerla como si fuera entera deformaba las colisiones precisas de todo sprite con la caja menor que la imagen.
+        if (s.sep == 1 && s.nmask > 0 && s.l >= 0 && s.t >= 0 && s.r < s.w && s.b < s.h && s.r >= s.l && s.b >= s.t && (s.l > 0 || s.t > 0 || s.r < s.w - 1 || s.b < s.h - 1)) {
+            const int cw = s.r - s.l + 1, ch = s.b - s.t + 1, cs = (cw + 7) / 8, st = (s.w + 7) / 8; s.entera.assign((size_t)st * s.h * s.nmask, 0);
+            for (int f = 0; f < s.nmask; f++) for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++)
+                if (d.b[s.masks + ((size_t)f * ch + y) * cs + (x >> 3)] & (0x80 >> (x & 7))) s.entera[((size_t)f * s.h + y + s.t) * st + ((x + s.l) >> 3)] |= (uint8_t)(0x80 >> ((x + s.l) & 7));
+        }
+        assetIdx[s.name] = (int)k; sprites.push_back(std::move(s));
     }
     for (uint32_t k = 0, c = d.cnt("FONT"); k < c; k++) {
         uint32_t p = d.at("FONT", k); Font t; t.name = d.s(d.u(p)); t.size = std::fabs(d.f(p + 8)); t.tpag = tp[d.u(p + 28)]; t.sx = d.f(p + 32); t.sy = d.f(p + 36); t.asc = d.i(p + 44);

@@ -103,6 +103,7 @@ struct Tex {
     GLuint id = 0; int w = 1, h = 1; size_t bytes = 0; uint64_t lastUse = 0; bool loaded = false; bool failed = false;
     uint64_t retryAt = 0; // si no hubo memoria de GPU, no reintentar hasta este frame
     bool pending = false; // pedida al hilo cargador
+    bool viva = false;    // imagen que se sube entera cada fotograma (video)
     int filt = -1, wrap = -1; // estado GL actual de la textura (evita glTexParameteri redundantes)
     bool linear = false;      // siempre con filtro lineal (atlas de la fuente del sistema)
     int div = 1;              // superficie: pixeles reales = tamano / div (capa de luces de Aquatic)
@@ -1300,8 +1301,15 @@ int surfaceCreate(int w, int h) {
     }
     zonaVacia(t); int handle = gNextDyn--; gDyn[handle] = t; return handle;
 }
-bool surfaceExists(int h) { auto it = gDyn.find(h); return it != gDyn.end() && it->second.fbo; }
-bool surfaceSize(int h, int& w, int& hh) { auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return false; w = it->second.w; hh = it->second.h; return true; }
+int imagenViva(int h, const unsigned char* rgba, int w, int hh) {
+    flush(); auto it = gDyn.find(h);
+    if (it == gDyn.end()) { Tex t; t.w = w; t.h = hh; t.loaded = true; t.viva = true; t.linear = true; glGenTextures(1, &t.id); h = gNextDyn--; it = gDyn.emplace(h, t).first; glBindTexture(GL_TEXTURE_2D, t.id);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); it->second.filt = GL_LINEAR; it->second.wrap = GL_CLAMP_TO_EDGE; }
+    it->second.w = w; it->second.h = hh; glBindTexture(GL_TEXTURE_2D, it->second.id); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, hh, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    return h;
+}
+bool surfaceExists(int h) { auto it = gDyn.find(h); return it != gDyn.end() && (it->second.fbo || it->second.viva); }
+bool surfaceSize(int h, int& w, int& hh) { auto it = gDyn.find(h); if (it == gDyn.end() || (!it->second.fbo && !it->second.viva)) return false; w = it->second.w; hh = it->second.h; return true; }
 // superficies de reserva: crear una cuesta unos 10 ms en la Vita, asi que se hacen en el arranque
 void preparaSup(int w, int h, int n) { std::vector<int> v; for (int k = 0; k < n; k++) v.push_back(surfaceCreate(w, h)); for (int q : v) surfaceFree(q); }
 int supVivas() { return (int)gDyn.size(); }

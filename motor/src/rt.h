@@ -33,7 +33,7 @@ struct Data {
     uint32_t at(const char* c, int k) const { return u(ch.at(c).first + 4 + 4 * k); }
 };
 struct TPag { uint16_t sx, sy, sw, sh, tx, ty, tw, th, bw, bh; int16_t page; };
-struct Sprite { std::string name; int w, h, l, r, b, t, bboxMode, sep; int ox, oy; float speed; int speedType; std::vector<int> frames; uint32_t masks = 0; int nmask = 0;
+struct Sprite { std::string name; int w, h, l, r, b, t, bboxMode, sep; int ox, oy; float speed; int speedType; std::vector<int> frames; uint32_t masks = 0; int nmask = 0; std::vector<uint8_t> entera;
     std::vector<int> dyn; std::vector<uint8_t> ownMask; bool alive = true; };   // dyn: texturas creadas en marcha (sprite_create_from_surface)
 struct Glyph { uint16_t x, y, w, h; int16_t shift, off; std::vector<std::pair<uint16_t, int16_t>> kern; };
 struct Font { std::string name; float size, sx, sy; int tpag; int asc; int lineH = 0; std::unordered_map<uint32_t, Glyph> g; int spr = -1; std::unordered_map<uint32_t, int> sprMap; int sep = 0; bool prop = false;

@@ -62,9 +62,6 @@ FN(get_string) { return n > 1 ? a[1] : Value(""); }
 FN(get_integer) { return n > 1 ? a[1] : Value(0); }
 FN(show_question) { return Value(false); }
 FN(debug_get_callstack) { return Value(newArr()); }
-FN(video_open) { logf("[video] %s: sin reproducir\n", S(0).c_str()); G.asyncEvent(70, {{"type", Value("video_end")}}); return Value(); }
-FN(video_draw) { ArrObj* r = newArr(1); r->v[0] = Value(-1); return Value(r); }
-FN(video_get_status) { return Value(0); }
 static Value nada(Ctx&, Value*, int) { return Value(0); }
 Fn stubFor(const std::string& s) { for (const char* p : {"steam_", "psn_", "ps4_", "ps5_", "xboxone_", "xboxlive_", "switch_", "video_", "window_set_", "display_reset", "clipboard_", "url_open", "http_", "show_debug_", "debug_", "gml_release", "get_string_async", "get_integer_async", "get_login", "network_", "gif_", "display_set_", "texture_debug", "draw_enable_", "draw_flush", "audio_listener", "audio_falloff", "os_", "window_center", "screen_save", "exception_"}) if (!s.compare(0, std::strlen(p), p)) return nada; return nullptr; }
 // ---- partidas: todo va plano en la carpeta de guardado (sin subcarpetas)

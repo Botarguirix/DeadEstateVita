@@ -1,5 +1,6 @@
 // Funciones integradas: matematicas, cadenas, arrays, structs, estructuras de datos, JSON y buferes.
 #include "rt.h"
+#include "video.h"
 #include <cstdio>
 #define N(k) (k < n ? a[k].num() : 0.0)
 #define I(k) (k < n ? a[k].ival() : 0)
@@ -249,7 +250,7 @@ FN(buffer_load_async) { auto* b = G.bufs.get(a[0]); std::string s; bool ok = b &
 
 // ---- archivos
 struct TF { std::string s, path; size_t p = 0; bool w = false; }; static Pool<TF> gTf;
-FN(file_exists) { FILE* f = std::fopen(savePath(S(0)).c_str(), "rb"); if (f) std::fclose(f); return Value(f != nullptr); }
+FN(file_exists) { const std::string nm = S(0); if (nm.size() > 4 && nm.compare(nm.size() - 4, 4, ".mp4") == 0) return Value(video::api && video::api->hay(nm)); FILE* f = std::fopen(savePath(S(0)).c_str(), "rb"); if (f) std::fclose(f); return Value(f != nullptr); }
 FN(file_delete) { return Value(std::remove(savePath(S(0)).c_str()) == 0); }
 FN(directory_exists) { return Value(true); }
 FN(directory_create) { return Value(); }

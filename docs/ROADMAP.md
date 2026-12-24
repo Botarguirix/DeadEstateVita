@@ -152,6 +152,14 @@ En PC su lógica es idéntica en las 281 comparaciones y el conversor genera los
 
 Partiendo de 43 fps, apagando en este orden: partículas +1, luces +2, sombras +5, polvo +3 a +5; con sangre y restos también, 55-56. Manda la GPU: la sala de jefe usa 14 pasadas frente a unas 7 de una normal. En el combate con enemigos del piso 1, todo apagado sube de 49,3 a 53,1 fps de media (t77 y t78, una tanda cada una).
 
+**Jefes (t83):** la entrada del jefe se seguía calculando todo el combate con un recorte que ya la borraba entera; ahora se salta (en el motor, misma imagen en PC). Jefe del piso 1: de 44-47 a **56-59 fps**; piso 2: de 47-48 a **58-59**. Componer además el fondo y la pared del paso norte antes de la escena principal no dio mejora medible (t84) y se quitó.
+
+**Parones (t85 y t86):** los shaders se compilan al arrancar (6 s la primera vez, 0,1 s después; antes `shWave` paraba 564 ms al entrar al piso 2) y se precargan las cinco páginas de textura de la tienda y los pisos. Entrar al piso 2: de 736 a unos 156 ms; tienda: de 318-340 a 138 ms. Lo que queda (70-200 ms al entrar en un piso) es la generación, en la lógica.
+
+**Vídeos (t97-t99):** `tools/videos.py` convierte los 17 a 640x368 (51 MB) y se reproducen con `sceAvPlayer`; la intro se ha visto en la Vita a 60 fps. El sonido y el resto de vídeos están sin comprobar. Para el decodificador, vitaGL deja libre la memoria contigua y 16 MB de la de vídeo.
+
+**Fallos del motor corregidos, presentes en la 0.2.2:** las máscaras de colisión se leían sin tener en cuenta que están recortadas a la caja (200 sprites chocaban con una forma deformada) y `instance_create_depth`/`layer` ignoraban las variables iniciales (28 llamadas, entre ellas los controladores de piso). Recorrido tras el arreglo: 1283 de 1284 salas.
+
 ## Problemas conocidos
 
 - **Dos salas se atascan en PC al entrar de golpe:** `rmFloor4_Main54` (bucle de un enemigo que no encuentra salida de la pared) y `rmGallery` (un fotograma de más de 15 s o bucle). Sin saber si pasa jugando ni si es del motor.
@@ -202,10 +210,10 @@ Cruz disparar/aceptar · Círculo saltar · Cuadrado o Select mapa · Triángulo
 
 Se pueden hacer sin el usuario:
 
-1. 60 fps en los jefes (44-48): reducir las pasadas de GPU de esas salas.
-2. Bajar los parones al empezar partida y al entrar en salas (150-300 ms).
-3. Las dos salas que se atascan al entrar de golpe.
-4. Vídeos, cuando se decida si se convierten.
+1. Jefes: 56-59 fps en los dos primeros pisos; faltan los demás pisos y los momentos con caídas a 49.
+2. Parones de 70-200 ms al empezar partida y al entrar en un piso (generación).
+3. `rmGallery` se atasca al entrar de golpe (desde el menú abre).
+4. Comprobar el sonido y los demás vídeos.
 
 Necesitan a una persona con la consola:
 

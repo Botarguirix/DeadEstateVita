@@ -1,5 +1,6 @@
 // Dibujo: sprites, texto, primitivas, superficies, shaders, estado de la GPU y el frame completo (Game::draw).
 #include "rt.h"
+#include "video.h"
 #include "gfx.h"
 #include "mods.h"
 #define N(k) (k < n ? a[k].num() : 0.0)
@@ -318,7 +319,7 @@ static bool cadCopia(int& s, bool entera) {
 // Superficie del HUD que este fotograma no se vuelve a pintar. Dentro puede haber otras (la cache del texto de la vida) que si se pintan: la pila
 // recuerda cuales son mudas.
 static int gMudo = 0; static std::vector<char> gMudoPila; bool hudMudo(Ctx& c, int h);
-FN(surface_set_target) {
+FN(surface_set_target) { if (gfx::gTraza) { extern std::string vmStack(); std::printf("[traza] salta a %d desde %s\n", I(0), vmStack().c_str()); }
     if (gMudo) { const bool m = I(0) == gMudo; int q = sh(a[0]); gfx::vacia(); gfx::setDiscard(false); if (!m && !(q && gfx::surfaceSetTarget(q))) { gfx::setDiscard(gMudoPila.back()); return Value(false); } gMudoPila.push_back(m); if (m) gfx::setDiscard(true); return Value(true); }
     if (!gfx::discarding() && hudMudo(c, I(0))) { gfx::vacia(); gMudo = I(0); gMudoPila.assign(1, 1); gfx::setDiscard(true); return Value(true); }
     int h = sh(a[0]); if (gDif.on && h == gDif.src) antes();
@@ -412,7 +413,7 @@ static int prog(int k) {
     if (G.shaderNames[k] == "shShadowDither" && !std::getenv("DE_ORIG")) f = tramaFs();
     std::string log; double t = nowMs(); gShader[k] = gfx::shaderCreate(v, f, log); if (G.shaderNames[k] == "sh_outline" && !std::getenv("DE_ORIG")) gfx::gProgLineal = gShader[k]; for (const char* z : {"shSwap", "shSwapAmount", "shSwapColors", "shShadowDither", "shLightLimit"}) if (G.shaderNames[k] == z) gfx::shaderAlfaSimple(gShader[k]); logf("[shader] %s: %s (%.0f ms) %s\n", G.shaderNames[k].c_str(), gShader[k] >= 0 ? "ok" : "FALLO", nowMs() - t, gShader[k] < 0 ? log.c_str() : ""); return gShader[k];
 }
-void warmShaders() { for (int k = 0; k < (int)G.shaderNames.size(); k++) prog(k); }
+void warmShaders() { for (int k = 0; k < (int)G.shaderNames.size(); k++) if (G.shaderNames[k].find("yuv") == std::string::npos && G.shaderNames[k].find("YUV") == std::string::npos) prog(k); }   // los de video no compilan y los videos se omiten
 std::unordered_map<int, bool> gShOff;   // pruebas: shaders desactivados (guion)
 FN(shader_set) { static const char* sinSh = std::getenv("DE_SINSH"); if (sinSh && I(0) >= 0 && I(0) < (int)G.shaderNames.size() && G.shaderNames[I(0)] == sinSh) return Value(); if (!gShOff.empty() && gShOff.count(I(0))) return Value(); int p = prog(I(0)); if (p >= 0) { gUser = I(0); gfx::shaderSet(p); } return Value(); }
 FN(shader_reset) { gUser = -1; gfx::shaderSet(-1); return Value(); }
@@ -463,10 +464,33 @@ void Game::draw() {
     collect(true); std::vector<Item> it; it.swap(gItems); double last = 1e18;
     for (auto& q : it) { if (q.depth < last) { drawPartSystems(last, q.depth); last = q.depth; } if (q.kind == 1) drawBg((LayerRt*)q.p); else if (q.kind == 2) { LayerRt* l = (LayerRt*)q.p; for (auto& s : l->spr) if (s.sprite >= 0) sprDraw(sprites[s.sprite], s.frame, s.x + l->x, s.y + l->y, s.xs, s.ys, s.rot, s.col & 0xFFFFFF, (s.col >> 24) / 255.f); }
         else { Inst* i = (Inst*)q.p; if (i->dead || !i->active) continue;
+            // La entrada del jefe se sigue calculando todo el combate con un recorte que ya borra la superficie entera (radio 1200 en una de 480x270):
+            // no se ve nada, asi que se salta (misma imagen; evita un cambio de superficie, redibujar los objetos y una pasada a pantalla completa).
+            { static int intro = -2; if (intro == -2) { intro = -1; auto z = G.assetIdx.find("bossIntroEffect"); if (z != G.assetIdx.end()) intro = z->second; }
+              if (i->object == intro) { static const int rc = nid("cutOutCircleRadius"); if (getVar(i, rc).num() >= 1200) continue; } }
             if (mods::oculto(i->object)) { if (mods::sinSangre()) { static const int ba = nid("bloodArray"), sa = nid("storeArray"); for (int v : {ba, sa}) { Value A = getVar(i, v); if (A.isArr()) A.a->v.clear(); } } continue; } if (eventCode(i->object, 8, 0) >= 0) runEvent(i, 8, 0); else drawInst(i); } }
     drawPartSystems(last, -1e18); for (auto& q : it) if (q.kind == 3) Value::drop(V_OBJ, (Inst*)q.p); it.clear();
     while (gfx::surfaceTarget()) gfx::surfaceResetTarget();
     resetState(); gfx::setCamera(0, 0, cfg.w, cfg.h, 0, 0, cfg.w, cfg.h, 0); if (appDraw) { gfx::setBlendExt(2, 1); surfDraw(h, 0, 0, (float)appW, (float)appH, 0, 0, (float)cfg.w / appW, (float)cfg.h / appH, 0, 0xFFFFFF, 1); gfx::setBlend(0); }
     gInGui = true; guiCam(); collect(false); it.swap(gItems); for (int sub : {74, 64, 75}) if (sub < (int)evObjs[8].size() && !evObjs[8][sub].empty()) for (auto& q : it) { Inst* i = (Inst*)q.p; if (!i->dead && i->active) runEvent(i, 8, sub); } for (auto& q : it) Value::drop(V_OBJ, (Inst*)q.p); gInGui = false;
     while (gfx::surfaceTarget()) gfx::surfaceResetTarget(); pintaDiferido(); resetState(); sweep();
+}
+
+// ---- videos: el juego pide cada fotograma como una superficie (formato 0, RGBA) y la dibuja estirada
+namespace video { const Api* api = nullptr; }
+static int gVideoSup = 0;
+FN(video_open) { if (video::api && video::api->abre(S(0))) return Value(); logf("[video] %s: sin reproducir\n", S(0).c_str()); G.asyncEvent(70, {{"type", Value("video_end")}}); return Value(); }
+FN(video_close) { if (video::api) video::api->cierra(); return Value(); }
+FN(video_get_status) { return Value(video::api ? video::api->estado() : 0); }
+FN(video_get_format) { return Value(0); }
+FN(video_get_position) { return Value(video::api ? video::api->posicion() : 0.0); }
+FN(video_get_duration) { return Value(video::api ? video::api->duracion() : 0.0); }
+FN(video_set_volume) { if (video::api) video::api->volumen((float)N(0)); return Value(); }
+FN(video_seek_to) { return Value(); }   // el juego solo rebobina al principio, antes de empezar o al cerrar
+FN(video_draw) {
+    ArrObj* r = newArr(3); r->v[0] = Value(-1); r->v[1] = Value(-1); r->v[2] = Value(-1);
+    if (!video::api || !video::api->estado()) return Value(r);
+    const uint8_t* px = nullptr; int w = 0, h = 0; if (video::api->cuadro(px, w, h)) gVideoSup = gfx::imagenViva(gVideoSup, px, w, h);
+    if (gVideoSup) { r->v[0] = Value(0); r->v[1] = Value(sid(gVideoSup)); }
+    return Value(r);
 }

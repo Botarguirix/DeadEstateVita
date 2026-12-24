@@ -3,9 +3,11 @@
 //   ux0:data/deadestate/save/   partidas, dead.log, boot.txt y archivos de prueba (guion.txt)
 // Mando del juego: Cruz, Circulo, Cuadrado y Triangulo = caras; L y R = gatillos (L2/R2); Select y Start.
 // Pantalla tactil o panel trasero: mitad izquierda = L1 (especial), mitad derecha = R1 (reciclar).
+#include "video.h"
 #include "rt.h"
 #include "audio.h"
 #include "mods.h"
+#include <psp2/kernel/sysmem.h>
 #include <psp2/pvf.h>
 #include "bot.h"
 #include "gfx.h"
@@ -131,7 +133,7 @@ int main() {
     { uint32_t f; __asm__ volatile("vmrs %0, fpscr" : "=r"(f)); f &= ~((1u << 24) | (1u << 25)); __asm__ volatile("vmsr fpscr, %0" :: "r"(f)); }   // IEEE completo, como en PC
     relojes(); int extra = 0; for (int mb = 128; mb >= 16; mb /= 2) if (sceAppMgrGrowMemory((unsigned)mb << 20, 1) >= 0) { extra = mb; break; }
     sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_0); bootMark(extra ? "dmr ok" : "dmr no");
-    vglSetupRenderTargetScenesNum(3, 4);   /* la superficie del juego lleva 8: ver __wrap_sceGxmCreateRenderTarget */ vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE); vglWaitVblankStart(GL_TRUE); bootMark("vgl ok");
+    vglSetupRenderTargetScenesNum(3, 4);   /* la superficie del juego lleva 8: ver __wrap_sceGxmCreateRenderTarget */ { SceKernelFreeMemorySizeInfo mi{}; mi.size = sizeof mi; sceKernelGetFreeMemorySize(&mi);   /* la memoria contigua queda libre (y 16 MB de video): la necesita el decodificador de los videos */ vglInitWithCustomThreshold(0, 960, 544, 16 * 1024 * 1024, 16 * 1024 * 1024, mi.size_phycont, 0, SCE_GXM_MULTISAMPLE_NONE); } vglWaitVblankStart(GL_TRUE); bootMark("vgl ok");
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE); sceTouchSetSamplingState(SCE_TOUCH_PORT_BACK, SCE_TOUCH_SAMPLING_STATE_START); sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
     G.cfg.data = root + "/datos"; G.cfg.save = save; std::string err; double t0 = nowMs(); G.in.pad = true; hilo("de_log", logThread, 0x10000100 + 20, SCE_KERNEL_CPU_MASK_USER_2);
     if (!G.load(err)) { logf("[vita] %s\n", err.c_str()); logFlush(); showError("No se encuentran los datos del juego.\n\nConviertelos en tu PC con tu copia de Steam\ny copialos a ux0:data/deadestate/datos/\n\n(" + err + ")"); sceKernelExitProcess(0); }
@@ -148,6 +150,8 @@ int main() {
     sceIoMkdir((root + "/fuentes").c_str(), 0777); mods::sistema(letraSistema); mods::init({"app0:/fuentes", root + "/fuentes"}, save + "/mods.ini");
     G.start(); bootMark("start ok"); logf("[vita] arranque %.0f ms\n", nowMs() - t0);
     bool ev[16] = {}; double tS = 0, tD = 0, tE = 0, peor = 0; int n = 0, tarde = 0; uint64_t ini = sceKernelGetProcessTimeWide(), prev = ini;
+    { video::registraVita(); }
+    { extern void warmShaders(); double t = nowMs(); warmShaders(); logf("[vita] shaders preparados en %.0f ms\n", nowMs() - t); }   // compilado al primer uso, shWave paraba 564 ms al entrar al piso 2
     for (int f = 0; fin < 0 || f < fin; f++) {
         SceCtrlData p{}; sceCtrlPeekBufferPositive(0, &p, 1); uint32_t b = p.buttons; { SceCtrlData q{}; if (sceCtrlPeekBufferPositiveExt2(0, &q, 1) >= 0) b |= q.buttons; }
         bool gp[16] = {!!(b & SCE_CTRL_CROSS), !!(b & SCE_CTRL_CIRCLE), !!(b & SCE_CTRL_SQUARE), !!(b & SCE_CTRL_TRIANGLE), false, false, !!(b & (SCE_CTRL_LTRIGGER | SCE_CTRL_L1)), !!(b & (SCE_CTRL_RTRIGGER | SCE_CTRL_R1)), !!(b & SCE_CTRL_SELECT), !!(b & SCE_CTRL_START), false, false, !!(b & SCE_CTRL_UP), !!(b & SCE_CTRL_DOWN), !!(b & SCE_CTRL_LEFT), !!(b & SCE_CTRL_RIGHT)};
@@ -155,7 +159,7 @@ int main() {
         auto ax = [](uint8_t v) { float q = (v - 128) / 127.f; return std::fabs(q) < 0.15f ? 0.f : std::max(-1.f, std::min(1.f, q)); }; G.in.ax[0] = ax(p.lx); G.in.ax[1] = ax(p.ly); G.in.ax[2] = ax(p.rx); G.in.ax[3] = ax(p.ry);
         if (guion) { for (auto& e : evs) if (e.f == f) ev[e.k] = e.on; for (int k = 0; k < 16; k++) gp[k] |= ev[k]; if (bot >= 0 && f >= bot) botStep(f, gp); }
         { extern void pruebaCrea(const std::string&, int); extern void pruebaVida(); static bool vida = false; for (auto& o : ods) if (o.f == f) { if (o.q == "inmortal") vida = true; else if (o.q.compare(0, 4, "crea") == 0) pruebaCrea(o.n, std::max(1, std::atoi(o.q.c_str() + 4))); } if (vida) pruebaVida(); }
-        for (auto& o : ods) if (o.f == f) { logf("[guion] f%d %s %s\n", f, o.q.c_str(), o.n.c_str()); auto it = G.assetIdx.find(o.n); if (o.q == "apaga") mods::pon(std::atoi(o.n.c_str()), false); else if (o.q == "conshaders") gShOff.clear(); else if (o.q == "sinzona") gfx::gSinZona = true; else if (o.q == "conzona") gfx::gSinZona = false; else if (o.q == "escenas") mideF = f; else if (o.q == "sincadena") gSinCadena = true; else if (o.q == "concadena") gSinCadena = false; else if (it == G.assetIdx.end()) logf("[guion] no existe %s\n", o.n.c_str()); else if (o.q == "ve") G.gotoRoom(it->second); else if (o.q == "sinshader") gShOff[it->second] = true; else if (o.q == "sinobj") for (Inst* i : G.insts) if (G.isA(i->object, it->second)) i->visible = false; }
+        for (auto& o : ods) if (o.f == f) { logf("[guion] f%d %s %s\n", f, o.q.c_str(), o.n.c_str()); auto it = G.assetIdx.find(o.n); if (o.q == "pelicula") { auto k = G.codeByName.find("gml_Script_playVideo"); if (k != G.codeByName.end() && !G.insts.empty()) { Value arg(o.n); execCode(k->second, G.insts[0], G.insts[0], &arg, 1); } else logf("[guion] sin playVideo\n"); } else if (o.q == "apaga") mods::pon(std::atoi(o.n.c_str()), false); else if (o.q == "conshaders") gShOff.clear(); else if (o.q == "sinzona") gfx::gSinZona = true; else if (o.q == "conzona") gfx::gSinZona = false; else if (o.q == "escenas") mideF = f; else if (o.q == "sincadena") gSinCadena = true; else if (o.q == "concadena") gSinCadena = false; else if (it == G.assetIdx.end()) logf("[guion] no existe %s\n", o.n.c_str()); else if (o.q == "ve") G.gotoRoom(it->second); else if (o.q == "sinshader") gShOff[it->second] = true; else if (o.q == "sinobj") for (Inst* i : G.insts) if (G.isA(i->object, it->second)) i->visible = false; }
         const bool menu = mods::entrada(gp); if (menu) for (float& v : G.in.ax) v = 0;
         for (int k = 0; k < 16; k++) { G.in.gpP[k] = gp[k] && !G.in.gp[k]; G.in.gpR[k] = !gp[k] && G.in.gp[k]; G.in.gp[k] = gp[k]; }
         if (mideF == f) { gfx::vaciaCola(); gEscN = 0; gMideEsc = true; }
