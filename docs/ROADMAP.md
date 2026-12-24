@@ -105,6 +105,10 @@ Prueba dura (orden `creaN` e `inmortal` del guion): diez enemigos fuertes de gol
 | t37 | como mucho 96 partículas por sistema | 49-57 | 51-54 | 34-45 |
 | t38 | líneas de visión, dibujo común y rutas de los enemigos | 50-57 | 52-57 | 28-48 |
 
+**t53, tope de restos** (recorte): como mucho 48 trozos quietos en el suelo; los demás se borran. En la partida de muchos enemigos, de 32,8 a 35,7 fps de media (t50 frente a t53, una partida cada una). En PC, sin contar los restos, la lógica es idéntica en las 281 comparaciones; con los recortes desactivados, todo es idéntico. No está en la versión publicada.
+
+Perfil de la t50 con muchos enemigos, en ms por fotograma: dibujo común de los objetos 3,9 · `pimple` 1,3 (solo 2-3 a la vez) · HUD 1,2 · restos 1,2 · fin de paso de enemigo 1,0 · textos flotantes 1,0.
+
 La t36 es la t35 con el medidor encendido y no se compara. Lo que más pesaba en ella: dibujo común de los objetos 3,3 ms, enemigo fuera de la sala 2,3 ms, `pimple` 1,4 ms y HUD 1,2 ms por fotograma.
 
 Hasta la t28 se medía con el medidor de eventos encendido, que él solo gasta unos 4-5 ms por fotograma: la t29 no se puede comparar directamente con las anteriores. En la t26, la tercera sala iba a 47-57 fps; en la t29, a 60 tras un parón de 0,27 s al entrar, aunque con poca carga. Las partidas en la consola no son idénticas entre sí, así que las diferencias pequeñas no cuentan.
