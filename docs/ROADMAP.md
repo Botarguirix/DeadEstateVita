@@ -43,7 +43,7 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | Sonido en la Vita | 🟡 | Suena según el registro de la t09 (31-42 voces, 1 corte); falta que alguien lo escuche. 58 WAV grandes pasados a OGG: de 357 a 185 MB. Falta copiar 1 de 544 archivos |
 | Jefes, tienda, pisos 2 en adelante, Assignment Anya, guardar y cargar | ⬜ | Sin probar en ninguna plataforma |
 | Vídeos y secuencias | ⬜ | Ahora se omiten y el juego sigue |
-| Menús MODS y TRUCOS | ⬜ | SELECT y SELECT+L+R |
+| Menú MODS (L+R+SELECT) | ✅ | Fuente del texto (la original, cuatro del sistema de la Vita y 15 libres, más las `.ttf` de `ux0:data/deadestate/fuentes/`) e interruptores solo visuales: partículas, sangre, restos, luces, sombras y polvo. Visto en la Vita: el menú, Press Start 2P en partida y todo apagado a 60 fps (partida ligera). Todo apagado, la lógica es igual en las 281 huellas; sin tocar nada, el juego sale idéntico. Las del sistema: vistas la de remates en el menú y la negrita en partida. No está en la versión publicada |
 | Paquete para otras personas (convertidor + VPK) | ✅ | Publicado como v0.1.0-alpha: VPK solo con el motor, probado en la Vita, y `deconv.exe`, probado solo en este PC. Nadie ajeno ha seguido la instalación |
 | Imagen de controles (`docs/controls.png`) | 🖥️ | Sale de `tools/make_controls.py`, con el mapeo del código y los botones por defecto del juego. Los controles no se han probado uno a uno a mano |
 
@@ -189,4 +189,4 @@ Cruz disparar/aceptar · Círculo saltar · Cuadrado o Select mapa · Triángulo
 3. Escuchar el sonido en la consola.
 4. Guardado, jefes y resto de pisos.
 5. Averiguar la causa del congelamiento visto una vez en la versión pública.
-6. Menús MODS y TRUCOS. SELECT hoy abre el mapa (lo pone así el juego): al hacer MODS habrá que dejar el mapa solo en Cuadrado.
+6. Probar a mano en el menú MODS cada fuente y cada interruptor, y medir cuánto ahorra cada uno en los combates.

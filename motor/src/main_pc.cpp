@@ -5,6 +5,7 @@
 #include "audio.h"
 #include "bot.h"
 #include "gfx.h"
+#include "mods.h"
 #include <array>
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -49,7 +50,8 @@ int main(int argc, char** argv) {
     std::string err; double t0 = nowMs(); if (!G.load(err)) { std::printf("error: %s\n", err.c_str()); return 1; }
     gfx::gLogHook = [](const char* m) { logf("%s", m); }; gfx::init(G.cfg.data + "/tex", 512u << 20); for (size_t k = 0; k < G.pageSize.size(); k++) gfx::setPageSize((int)k, G.pageSize[k].first, G.pageSize[k].second); gfx::setScreen(960, 540, 960, 540); gfx::flushLog();
     audio::init(); SDL_AudioDeviceID dev = 0; if (!turbo) { SDL_AudioSpec w{}, h{}; w.freq = audio::kRate; w.format = AUDIO_S16SYS; w.channels = 2; w.samples = 1024; w.callback = audioCb; dev = SDL_OpenAudioDevice(nullptr, 0, &w, &h, 0); if (dev) SDL_PauseAudioDevice(dev, 0); }
-    std::vector<int16_t> mud(1470); G.start(); logf("[pc] arranque %.0f ms\n", nowMs() - t0); bool quit = false; bool cur[256] = {}, gp[16] = {}, mb[4] = {}; SDL_GameController* pad = nullptr; double tS = 0, tD = 0, peor = 0, sig = nowMs(); int cuenta = 0;
+    { const char* d = std::getenv("DE_FUENTES"); mods::init({d ? d : "motor/vita/fuentes", std::string(argv[2]) + "/fuentes"}, std::string(argv[2]) + "/mods.ini"); }
+    bool menu = false; std::vector<int16_t> mud(1470); G.start(); logf("[pc] arranque %.0f ms\n", nowMs() - t0); bool quit = false; bool cur[256] = {}, gp[16] = {}, mb[4] = {}; SDL_GameController* pad = nullptr; double tS = 0, tD = 0, peor = 0, sig = nowMs(); int cuenta = 0;
     int m0 = -1, m1 = -1; if (const char* z = std::getenv("DE_MUESTRA")) { std::sscanf(z, "%d,%d", &m0, &m1); DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &gMain, 0, FALSE, DUPLICATE_SAME_ACCESS); CreateThread(nullptr, 0, muestra, nullptr, 0, nullptr); }
     for (int f = 0; !quit && (frames < 0 || f < frames); f++) {
 #ifdef VMSTAT
@@ -64,9 +66,9 @@ int main(int argc, char** argv) {
         for (auto& v : evs) if (v.f == f) { if (v.tipo) gp[v.k & 15] = v.on; else { cur[v.k & 255] = v.on; if (v.on) G.in.lastKey = v.k; } }
         for (auto& v : ejes) if (v[0] == f) G.in.ax[v[1] & 3] = v[2] / 100.f;
         if (bot >= 0 && f >= bot) botStep(f, gp);
-        for (int k = 0; k < 256; k++) { G.in.keyP[k] = cur[k] && !G.in.key[k]; G.in.keyR[k] = !cur[k] && G.in.key[k]; G.in.key[k] = cur[k]; } for (int k = 0; k < 16; k++) { G.in.gpP[k] = gp[k] && !G.in.gp[k]; G.in.gpR[k] = !gp[k] && G.in.gp[k]; G.in.gp[k] = gp[k]; } for (int k = 1; k < 4; k++) { G.in.mbP[k] = mb[k] && !G.in.mb[k]; G.in.mbR[k] = !mb[k] && G.in.mb[k]; G.in.mb[k] = mb[k]; }
+        for (int k = 0; k < 256; k++) { G.in.keyP[k] = cur[k] && !G.in.key[k]; G.in.keyR[k] = !cur[k] && G.in.key[k]; G.in.key[k] = cur[k]; } bool gm[16]; for (int k = 0; k < 16; k++) gm[k] = gp[k]; menu = mods::entrada(gm); for (int k = 0; k < 16; k++) { G.in.gpP[k] = gm[k] && !G.in.gp[k]; G.in.gpR[k] = !gm[k] && G.in.gp[k]; G.in.gp[k] = gm[k]; } for (int k = 1; k < 4; k++) { G.in.mbP[k] = mb[k] && !G.in.mb[k]; G.in.mbR[k] = !mb[k] && G.in.mb[k]; G.in.mb[k] = mb[k]; }
         for (auto& g : gos) if (g.first == f) { auto it = G.assetIdx.find(g.second); if (it != G.assetIdx.end()) G.gotoRoom(it->second); else logf("[pc] sala %s no existe\n", g.second.c_str()); }
-        if (turbo && gMst != 1) audio::mix(mud.data(), 735); double a = nowMs(); if (!G.step()) break; double b = nowMs(); { static const char* tz = std::getenv("DE_TRAZA"); gfx::gTraza = tz && std::atoi(tz) == f; if (tz) gfx::setDiscard(f < std::atoi(tz) - 12); } gfx::beginFrame(); G.draw(); gfx::endFrame(); double c = nowMs(); tS += b - a; tD += c - b; peor = std::max(peor, c - a); cuenta++;
+        if (turbo && gMst != 1) audio::mix(mud.data(), 735); double a = nowMs(); if (!menu && !G.step()) break; double b = nowMs(); { static const char* tz = std::getenv("DE_TRAZA"); gfx::gTraza = tz && std::atoi(tz) == f; if (tz) gfx::setDiscard(f < std::atoi(tz) - 12); } gfx::beginFrame(); if (menu) mods::dibuja(G.cfg.w, G.cfg.h); else G.draw(); gfx::endFrame(); double c = nowMs(); tS += b - a; tD += c - b; peor = std::max(peor, c - a); cuenta++;
         for (auto& s : shots) if (s.first == f) saveBmp(s.second);
         if (hashN && f % hashN == 0) { std::vector<uint8_t> px; grab(px); uint64_t h = 1469598103934665603ull; for (uint8_t v : px) h = (h ^ v) * 1099511628211ull; uint64_t l = 1469598103934665603ull; const char* sin = std::getenv("DE_HUELLA_SIN"); for (Inst* i : G.insts) if (!sin || G.objs[i->object].name != sin) for (float v : {i->x, i->y, i->img, (float)i->object}) { uint32_t u; std::memcpy(&u, &v, 4); l = (l ^ u) * 1099511628211ull; } std::printf("[huella] %d %016llx %016llx\n", f, (unsigned long long)l, (unsigned long long)h); }
         if (f == dump) { extern void gcCenso(); gcCenso(); int k = 0; for (Inst* i : G.insts) if (k++ < 400) { std::printf("[inst] %d %s x%.2f y%.2f spr %s img %.2f esc %.2f,%.2f ang %.1f alfa %.2f prof %g capa %d %s%s\n", i->id, G.objs[i->object].name.c_str(), i->x, i->y, i->sprite >= 0 ? G.sprites[i->sprite].name.c_str() : "-", i->img, i->xs, i->ys, i->ang, i->alpha, i->depth, i->layer, i->visible ? "" : "oculta ", i->active ? "" : "inactiva"); if (G.objs[i->object].name == ver) for (size_t j = 0; j < i->f.size(); j++) if (i->f[j].t != V_UNSET) std::printf("    .%s = %s\n", G.names[i->lay->ids[j]].c_str(), i->f[j].str().substr(0, 160).c_str()); } }

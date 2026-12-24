@@ -70,10 +70,11 @@ Vita con HENkaku o Enso, VitaShell y `libshacccg.suprx`. El port pide 444-500 MH
 | R | Disparar |
 | Mitad izquierda táctil (pantalla o panel trasero) | Especial |
 | START | Pausa |
+| L + R + SELECT | Menú MODS: fuente del texto y efectos visuales (todavía no está en la 0.1.0-alpha publicada) |
 
 ### Créditos
 
-Dead Estate y sus autores · [VitaSDK](https://vitasdk.org) · [vitaGL](https://github.com/Rinnegatamante/vitaGL) · [stb](https://github.com/nothings/stb) (`stb_image`, `stb_truetype`) · SDL2 en PC.
+Dead Estate y sus autores · [VitaSDK](https://vitasdk.org) · [vitaGL](https://github.com/Rinnegatamante/vitaGL) · [stb](https://github.com/nothings/stb) (`stb_image`, `stb_truetype`) · letras del menú MODS con licencia SIL OFL 1.1 ([avisos](motor/vita/fuentes/LICENCIAS_OFL.txt)) · SDL2 en PC.
 
 ### Documentación
 

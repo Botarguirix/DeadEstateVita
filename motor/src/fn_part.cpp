@@ -28,8 +28,9 @@ static void update(PSys& s) {
     s.p.erase(std::remove_if(s.p.begin(), s.p.end(), [](const Part& q) { return q.age > q.life; }), s.p.end());
     for (auto& e : s.e) if (e && e->num && e->type >= 0) burst(s, *e, e->type, e->num);
 }
+#include "mods.h"
 void pintaDiferido(); int sprPagina(int id, double img);
-static void drawSys(PSys& s) { if (!gfx::surfaceTarget()) pintaDiferido();
+static void drawSys(PSys& s) { if (!mods::particulas()) return; if (!gfx::surfaceTarget()) pintaDiferido();
     // recorte: se pintan seguidas las que comparten mezcla y pagina de textura (el humo y el fuego estan repartidos en dos y alternarlas costaba ~150 lotes)
     static std::vector<std::pair<int, int>> ord; bool add = false; int m = (int)s.p.size(); const bool grupo = !gCompleto && m > 1; if (grupo) { ord.clear(); for (int j = 0; j < m; j++) { const Part& q = s.p[s.oldNew ? j : m - 1 - j]; const PType* t = T.get(q.type); int k = -2; if (t && t->spr >= 0 && t->spr < (int)G.sprites.size()) { double im = q.img; const int nf = (int)std::max(G.sprites[t->spr].frames.size(), G.sprites[t->spr].dyn.size()); if (t->anim && nf) im += t->stretch ? std::floor((float)q.age / q.life * nf) : q.age; k = sprPagina(t->spr, im); } ord.push_back({t && t->add ? k + (1 << 20) : k, j}); } std::sort(ord.begin(), ord.end()); }
     for (int w0 = 0; w0 < m; w0++) { const int j = grupo ? ord[w0].second : w0; const Part& q = s.p[s.oldNew ? j : m - 1 - j]; PType* t = T.get(q.type); if (!t) continue; float f = (float)q.age / q.life; float al = f < .5f ? t->al[0] + (t->al[1] - t->al[0]) * f * 2 : t->al[1] + (t->al[2] - t->al[1]) * (f - .5f) * 2; uint32_t c = q.col; if (t->cmode == 2) c = mixCol(t->c[0], t->c[1], f); else if (t->cmode == 3) c = f < .5f ? mixCol(t->c[0], t->c[1], f * 2) : mixCol(t->c[1], t->c[2], (f - .5f) * 2);

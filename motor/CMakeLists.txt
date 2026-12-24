@@ -6,7 +6,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 set(DE_VERSION "00.10")   # 0.1.0-alpha
-set(CORE src/data.cpp src/vm.cpp src/rt.cpp src/fn_core.cpp src/fn_inst.cpp src/fn_draw.cpp src/fn_part.cpp src/fn_sys.cpp src/gfx.cpp src/audio.cpp src/stbimpl.cpp)
+set(CORE src/data.cpp src/vm.cpp src/rt.cpp src/fn_core.cpp src/fn_inst.cpp src/fn_draw.cpp src/fn_part.cpp src/fn_sys.cpp src/gfx.cpp src/audio.cpp src/mods.cpp src/stbimpl.cpp)
 # scripts del juego pasados a C++: viven fuera del repo (reproducen codigo del juego). Sin ellos el motor usa el bytecode.
 set(NATIVAS ${CMAKE_SOURCE_DIR}/../work/nativo/nativas.cpp)
 if(EXISTS ${NATIVAS})
@@ -42,10 +42,16 @@ else()
     set_source_files_properties(src/vm.cpp src/rt.cpp src/fn_core.cpp src/fn_inst.cpp src/fn_draw.cpp src/fn_part.cpp ${NATIVAS} PROPERTIES COMPILE_OPTIONS "-fno-threadsafe-statics;-fno-math-errno")
     target_link_options(devita PRIVATE -Wl,--defsym=__sce_headroom=0x2000 -Wl,--wrap=__sfp -Wl,--wrap=sceGxmReserveVertexDefaultUniformBuffer -Wl,--wrap=sceGxmReserveFragmentDefaultUniformBuffer -Wl,--wrap=sceGxmCreateRenderTarget -Wl,--wrap=sceGxmDestroyRenderTarget -Wl,--wrap=sceGxmBeginScene -Wl,--wrap=sceGxmEndScene -Wl,--wrap=sceGxmDraw)
     target_link_libraries(devita PRIVATE vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub vorbisfile vorbis ogg z
-        SceKernelDmacMgr_stub SceCommonDialog_stub SceGxm_stub SceDisplay_stub SceSysmodule_stub SceAppMgr_stub SceCtrl_stub SceTouch_stub SceAudio_stub ScePower_stub SceRtc_stub SceLibKernel_stub SceIofilemgr_stub pthread m c)
+        SceKernelDmacMgr_stub SceCommonDialog_stub SceGxm_stub SceDisplay_stub SceSysmodule_stub SceAppMgr_stub SceCtrl_stub ScePvf_stub SceTouch_stub SceAudio_stub ScePower_stub SceRtc_stub SceLibKernel_stub SceIofilemgr_stub pthread m c)
     vita_create_self(eboot.bin devita UNSAFE)
     set(A ${CMAKE_SOURCE_DIR}/vita/sce_sys)
     set(L livearea/contents)
+    set(FUENTES)   # letras libres del menu MODS (SIL OFL), con sus avisos
+    file(GLOB TTFS ${CMAKE_CURRENT_SOURCE_DIR}/vita/fuentes/*.ttf)
+    foreach(F ${TTFS} ${CMAKE_CURRENT_SOURCE_DIR}/vita/fuentes/LICENCIAS_OFL.txt)
+        get_filename_component(N ${F} NAME)
+        list(APPEND FUENTES FILE ${F} fuentes/${N})
+    endforeach()
     vita_create_vpk(devita.vpk ${VITA_TITLEID} eboot.bin VERSION ${DE_VERSION} NAME ${VITA_APP_NAME} FILE ${A}/icon0.png sce_sys/icon0.png FILE ${A}/pic0.png sce_sys/pic0.png FILE ${CMAKE_CURRENT_SOURCE_DIR}/vita_calientes.txt calientes.txt
-        FILE ${A}/${L}/bg.png sce_sys/${L}/bg.png FILE ${A}/${L}/startup.png sce_sys/${L}/startup.png FILE ${A}/${L}/template.xml sce_sys/${L}/template.xml)
+        FILE ${A}/${L}/bg.png sce_sys/${L}/bg.png FILE ${A}/${L}/startup.png sce_sys/${L}/startup.png FILE ${A}/${L}/template.xml sce_sys/${L}/template.xml ${FUENTES})
 endif()

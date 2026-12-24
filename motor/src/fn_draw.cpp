@@ -1,6 +1,7 @@
 // Dibujo: sprites, texto, primitivas, superficies, shaders, estado de la GPU y el frame completo (Game::draw).
 #include "rt.h"
 #include "gfx.h"
+#include "mods.h"
 #define N(k) (k < n ? a[k].num() : 0.0)
 #define NF(k) ((float)N(k))
 #define I(k) (k < n ? a[k].ival() : 0)
@@ -211,14 +212,41 @@ static void lines(Font* f, const std::string& s, float w, std::vector<std::strin
     auto nl = [&]() { out.push_back(cur); cur.clear(); cw = 0; };
     if (w <= 0) { for (char c : s) { if (c == '\n') nl(); else if (c != '\r') cur += c; } nl(); return; }
     while (p < s.size()) { if (s[p] == '\n') { nl(); p++; continue; } if (s[p] == '\r') { p++; continue; } size_t e = p; while (e < s.size() && s[e] != ' ' && s[e] != '\n') e++; std::string word = s.substr(p, e - p); float ww = widthOf(f, word); if (cw > 0 && cw + ww > w) { while (!cur.empty() && cur.back() == ' ') cur.pop_back(); nl(); } cur += word; cw += ww; p = e; while (p < s.size() && s[p] == ' ') { cur += ' '; cw += advance(f, ' '); p++; } } nl(); }
+// Fuente de MODS: se conservan avances y medidas de la original; la letra nueva se ajusta a la altura de su H y a su hueco.
+static std::unordered_map<int, std::pair<float, float>> gHache;   // fuente del juego -> alto y linea base de su H (unidades de la fuente)
+static bool hache(int k, float& alto, float& base) {
+    auto it = gHache.find(k); if (it == gHache.end()) return false; alto = it->second.first; base = it->second.second; return alto > 0;
+}
+static void mideHaches() {   // una vez por fuente del juego, antes de empezar el fotograma
+    for (int k = 0; k < (int)G.fonts.size(); k++) {
+        if (gHache.count(k)) continue; Font& f = G.fonts[(size_t)k]; auto& r = gHache[k]; r = {0, 0};
+        if (f.spr >= 0) { auto it = f.sprMap.find('H'); if (it == f.sprMap.end()) it = f.sprMap.find('A'); Fr q; if (it != f.sprMap.end() && f.spr < (int)G.sprites.size() && frameOf(G.sprites[f.spr], it->second, q)) r = {q.th, q.ty + q.th}; continue; }
+        const Glyph* g = f.glifo('H'); if (!g || f.tpag < 0 || !g->w || !g->h) continue; const TPag& tp = G.tpag[(size_t)f.tpag];
+        const int W = 128, H = 128; const int s = gfx::surfaceCreate(W, H); if (s > -1000) continue;
+        gfx::surfaceSetTarget(s); gfx::setCamera(0, 0, W, H, 0, 0, W, H, 0); gfx::clearAlpha(0, 0); gfx::setBlend(0); gfx::shaderSet(-1);
+        const float gw = g->w, gh = g->h, u = (float)tp.sx + g->x, v = (float)tp.sy + g->y, xy[8] = {8, 8, 8 + gw, 8, 8 + gw, 8 + gh, 8, 8 + gh}, uv[8] = {u, v, u + gw, v, u + gw, v + gh, u, v + gh}; const uint32_t c[4] = {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF};
+        gfx::preload(tp.page); gfx::quad(tp.page, xy, uv, c, 1); std::vector<unsigned char> px;
+        int y0 = H, y1 = -1; if (gfx::surfaceRead(s, 0, 0, W, H, px)) for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (px[(size_t)(y * W + x) * 4 + 3] > 127) { y0 = std::min(y0, y); y1 = std::max(y1, y); }
+        gfx::surfaceResetTarget(); gfx::surfaceFree(s);
+        if (y1 >= y0) r = {(y1 - y0 + 1) * f.sy, (f.asc + y1 + 1 - 8) * f.sy}; else gHache.erase(k);
+    }
+}
 static void text(float x, float y, const std::string& s, float sep, float w, float xs, float ys, float ang, const uint32_t col[4], float al) {
     Font* f = fnt(gFont); if (!f || al <= 0 || s.empty()) return; static std::vector<std::string> L; lines(f, s, w, L); float lh = sep < 0 ? lineH(f) : sep; float cs = 1, sn = 0; if (ang != 0) { cs = (float)std::cos(ang * M_PI / 180); sn = (float)std::sin(ang * M_PI / 180); }
     float oy = gVal == 1 ? -(float)L.size() * lh / 2 : gVal == 2 ? -(float)L.size() * lh : 0; const TPag* tp = f->spr < 0 && f->tpag >= 0 ? &G.tpag[f->tpag] : nullptr; if (f->spr < 0 && !tp) return; if (gVal == 1) oy = std::floor(oy);
     auto glyph = [&](int tex, float gx, float gy, float gw, float gh, float u, float v, float uw, float vh) { float px[4] = {gx, gx + gw, gx + gw, gx}, py[4] = {gy, gy, gy + gh, gy + gh}, xy[8]; for (int k = 0; k < 4; k++) { float X = px[k] * xs, Y = py[k] * ys; xy[k * 2] = x + X * cs + Y * sn; xy[k * 2 + 1] = y - X * sn + Y * cs; } float uv[8] = {u, v, u + uw, v, u + uw, v + vh, u, v + vh}; gfx::quad(tex, xy, uv, col, al); };
     st();
+    float hAlto = 0, hBase = 0; const bool otra = mods::fuente() > 0 && hache(gFont >= 0 && gFont < (int)G.fonts.size() ? gFont : 0, hAlto, hBase);
+    auto nueva = [&](uint32_t c, float ox) {   // true = dibujada con la fuente de MODS
+        mods::Letra m; const int px = (int)std::lround(hAlto * 2); if (!otra || c == ' ' || !mods::letra(c, px, m)) return false;
+        const float k = hAlto / (float)std::min(px, 48); float hueco = advance(f, c) - (f->spr >= 0 ? f->sep : 0), gw = m.w * k, gx = ox + m.x * k;
+        if (gw > hueco && hueco > 0) { gw = hueco; gx = ox; } else gx = ox + (hueco - gw) / 2;
+        if (gw > 0 && m.h > 0) glyph(m.tex, gx, oy + hBase + m.y * k, gw, m.h * k, m.u, m.v, m.w, m.h);
+        return true;
+    };
     for (auto& l : L) { float ox = 0; if (gHal) { float lw = widthOf(f, l); ox = gHal == 1 ? -std::floor(lw / 2) : -lw; } uint32_t prev = 0;
-        for (size_t p = 0; p < l.size();) { uint32_t c = nextCp(l, p); if (f->spr >= 0) { const Sprite& sp = G.sprites[f->spr]; auto it = f->sprMap.find(c); Fr q; if (it != f->sprMap.end() && frameOf(sp, it->second, q)) glyph(q.tex, ox + (f->prop ? 0 : q.tx), oy + q.ty, q.tw, q.th, q.u, q.v, q.sw, q.sh); }
-            else { const Glyph* pg = f->glifo(c); if (!pg) continue; const Glyph& g = *pg; for (auto& k : g.kern) if (k.first == prev) { ox += k.second * f->sx; break; } if (g.w && g.h) glyph(tp->page, ox + g.off * f->sx, oy + f->asc * f->sy, g.w * f->sx, g.h * f->sy, (float)tp->sx + g.x, (float)tp->sy + g.y, g.w, g.h); prev = c; }
+        for (size_t p = 0; p < l.size();) { uint32_t c = nextCp(l, p); if (f->spr >= 0 && nueva(c, ox)) {} else if (f->spr >= 0) { const Sprite& sp = G.sprites[f->spr]; auto it = f->sprMap.find(c); Fr q; if (it != f->sprMap.end() && frameOf(sp, it->second, q)) glyph(q.tex, ox + (f->prop ? 0 : q.tx), oy + q.ty, q.tw, q.th, q.u, q.v, q.sw, q.sh); }
+            else { const Glyph* pg = f->glifo(c); if (!pg) continue; const Glyph& g = *pg; for (auto& k : g.kern) if (k.first == prev) { ox += k.second * f->sx; break; } if (g.w && g.h && !nueva(c, ox)) glyph(tp->page, ox + g.off * f->sx, oy + f->asc * f->sy, g.w * f->sx, g.h * f->sy, (float)tp->sx + g.x, (float)tp->sy + g.y, g.w, g.h); prev = c; }
             ox += advance(f, c); }
         oy += lh; }
 }
@@ -239,7 +267,7 @@ FN(string_height) { return measure(S(0), -1, 0, true); }
 FN(string_width_ext) { return measure(S(0), NF(1), NF(2), false); }
 FN(string_height_ext) { return measure(S(0), NF(1), NF(2), true); }
 FN(font_exists) { return Value(a[0].isNum() && I(0) >= 0 && I(0) < (int)G.fonts.size()); }
-FN(font_get_name) { return Value(a[0].isNum() && I(0) >= 0 && I(0) < (int)G.fonts.size() ? G.fonts[I(0)].name : std::string("<undefined>")); }
+FN(font_get_name) { return Value(a[0].isNum() && I(0) >= 0 && I(0) < (int)G.fonts.size() ? G.fonts[I(0)].name + (mods::fuente() ? "#" + std::to_string(mods::fuente()) : std::string())   /* los textos guardados en superficies se rehacen */ : std::string("<undefined>")); }
 FN(font_get_size) { return Value(I(0) >= 0 && I(0) < (int)G.fonts.size() ? (double)G.fonts[I(0)].size : 0.0); }
 FN(font_add_sprite_ext) { Font f; f.name = "_sprite_" + std::to_string(G.fonts.size()); f.size = 0; f.sx = f.sy = 1; f.tpag = -1; f.asc = 0; f.spr = I(0); f.prop = a[2].truthy(); f.sep = I(3); std::string s = S(1); int k = 0; for (size_t p = 0; p < s.size();) f.sprMap[nextCp(s, p)] = k++; G.fonts.push_back(std::move(f)); return Value((int)G.fonts.size() - 1); }
 
@@ -427,13 +455,15 @@ static void drawBg(LayerRt* l) { BgEl& b = l->bg; if (!b.visible) return; float 
 void Game::draw() {
     int h = sh(Value(appSurf)), ow = 0, oh = 0; if (!gfx::surfaceSize(h, ow, oh)) { gfx::gEscenas = 8; appSurf = sid(gfx::surfaceCreate(appW, appH)); gfx::gEscenas = 0; h = sh(Value(appSurf)); } else if (ow != appW || oh != appH) gfx::surfaceReplace(h, appW, appH);
     if (gPrevio) { resetState(); gfx::setFilter(false); gPrevio(); while (gfx::surfaceTarget()) gfx::surfaceResetTarget(); }
+    if (mods::fuente() > 0 && gHache.size() < fonts.size()) { resetState(); mideHaches(); }
     resetState(); gfx::setFilter(false); gfx::surfaceSetTarget(h); gfx::clearAlpha(0, 1);
     Camera* cm = viewOn && viewVis[0] ? cams.get(viewCam[0]) : nullptr; if (cm && cm->w > 0 && cm->h > 0) gfx::setCamera(cm->x, cm->y, cm->w, cm->h, 0, 0, appW, appH, cm->ang); else gfx::setCamera(0, 0, roomW, roomH, 0, 0, appW, appH, 0);
     std::unordered_map<int, bool> hid; for (auto& l : layers) if (!l->visible) hid[l->id] = true;
     auto collect = [&](bool world) { gItems.clear(); if (world) { uint32_t k = 0; for (auto& l : layers) { if (!l->visible) continue; if (l->type == 1) gItems.push_back({l->depth, 1, k++, l.get()}); else if (!l->spr.empty()) gItems.push_back({l->depth, 2, k++, l.get()}); } } for (Inst* i : insts) if (i->active && !i->dead && i->visible && !(i->layer >= 0 && !hid.empty() && hid.count(i->layer))) gItems.push_back({i->depth, 3, i->seq, i}); std::sort(gItems.begin(), gItems.end(), [](const Item& p, const Item& q) { if (p.depth != q.depth) return p.depth > q.depth; if (p.kind != q.kind) return p.kind < q.kind; return p.seq < q.seq; }); for (auto& q : gItems) if (q.kind == 3) ++((Inst*)q.p)->rc; };
     collect(true); std::vector<Item> it; it.swap(gItems); double last = 1e18;
     for (auto& q : it) { if (q.depth < last) { drawPartSystems(last, q.depth); last = q.depth; } if (q.kind == 1) drawBg((LayerRt*)q.p); else if (q.kind == 2) { LayerRt* l = (LayerRt*)q.p; for (auto& s : l->spr) if (s.sprite >= 0) sprDraw(sprites[s.sprite], s.frame, s.x + l->x, s.y + l->y, s.xs, s.ys, s.rot, s.col & 0xFFFFFF, (s.col >> 24) / 255.f); }
-        else { Inst* i = (Inst*)q.p; if (i->dead || !i->active) continue; if (eventCode(i->object, 8, 0) >= 0) runEvent(i, 8, 0); else drawInst(i); } }
+        else { Inst* i = (Inst*)q.p; if (i->dead || !i->active) continue;
+            if (mods::oculto(i->object)) { if (mods::sinSangre()) { static const int ba = nid("bloodArray"), sa = nid("storeArray"); for (int v : {ba, sa}) { Value A = getVar(i, v); if (A.isArr()) A.a->v.clear(); } } continue; } if (eventCode(i->object, 8, 0) >= 0) runEvent(i, 8, 0); else drawInst(i); } }
     drawPartSystems(last, -1e18); for (auto& q : it) if (q.kind == 3) Value::drop(V_OBJ, (Inst*)q.p); it.clear();
     while (gfx::surfaceTarget()) gfx::surfaceResetTarget();
     resetState(); gfx::setCamera(0, 0, cfg.w, cfg.h, 0, 0, cfg.w, cfg.h, 0); if (appDraw) { gfx::setBlendExt(2, 1); surfDraw(h, 0, 0, (float)appW, (float)appH, 0, 0, (float)cfg.w / appW, (float)cfg.h / appH, 0, 0xFFFFFF, 1); gfx::setBlend(0); }

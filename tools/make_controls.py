@@ -85,6 +85,7 @@ label(1500, 450, 'Saltar', 'Jump', sym=col('ci')); line((1444, 470), (1490, 480)
 label(1500, 570, 'Disparar / Aceptar', 'Shoot / Confirm', sym=col('x')); line((1376, 545), (1460, 595), (1490, 595))
 label(1500, 690, 'Stick der. / R-stick', 'Apuntar / Aim'); line((1396, 650), (1460, 718), (1490, 718))
 label(1120, 860, 'SELECT  \u00b7  Mapa / Map', None, 'r', sym=col('sq')); line((1270, 490), (1255, 800), (1000, 800), (1000, 850)); line((1305, 790), (1305, 800), (1255, 800))
+label(55, 860, 'L + R + SELECT', 'Menú MODS / MODS menu')
 label(1745, 860, 'START  ·  Pausa / Pause', None, 'r'); line((1390, 785), (1390, 845), (1500, 845))
 # tactil: las dos mitades, de la pantalla o del panel trasero
 for x0, x1, t1, t2 in ((600, 895, 'Táctil izq. / Left touch', 'Especial / Special'), (905, 1200, 'Táctil der. / Right touch', 'Reciclar / Recycle')):
