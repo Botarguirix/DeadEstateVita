@@ -4,6 +4,8 @@
 
 [Español](#español) · [English](#english)
 
+![Mapa de controles de PS Vita / PS Vita control map](docs/controls.png)
+
 ## Español
 
 Port nativo no oficial de Dead Estate para PS Vita, **en desarrollo**. Usa un motor propio (no es un emulador) que interpreta los datos de tu copia legal de Steam.
@@ -59,13 +61,14 @@ Vita con HENkaku o Enso, VitaShell y `libshacccg.suprx`. El port pide 444-500 MH
 
 | Botón | Acción |
 |---|---|
-| Sticks | Mover y apuntar |
+| Cruceta o stick izquierdo | Mover |
+| Stick derecho | Apuntar |
 | ✕ | Disparar / aceptar |
 | ○ o L | Saltar |
-| □ | Mapa |
+| □ o SELECT | Mapa |
 | △ o mitad derecha táctil | Reciclar |
 | R | Disparar |
-| Mitad izquierda táctil | Especial |
+| Mitad izquierda táctil (pantalla o panel trasero) | Especial |
 | START | Pausa |
 
 ### Créditos

@@ -2,7 +2,7 @@
 
 Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️ visto solo en PC o Vita3K · ⬜ sin empezar
 
-**Estado (23-12-2026, build t38): se juegan las primeras salas en una Vita real a 58-60 fps con los enemigos normales y sin parones de más de 50 ms al pasar de una sala a otra, salvo al entrar en la primera (~75 ms).** Con diez enemigos fuertes metidos de golpe baja a 50-57 fps, y si se acumulan más oleadas, a 28-48. Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
+**Estado (24-12-2026): publicada la [0.1.0-alpha](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.1.0-alpha) como preliminar, solo con el motor: 42-49 fps en salas normales.** La compilación personal, con scripts del juego pasados a C++ (no se publican), va a 58-60 fps con los enemigos normales y sin parones de más de 50 ms entre salas, salvo al entrar en la primera (~75 ms, t38). Con muchos enemigos acumulados baja (35,7 fps de media en la prueba de la t53). Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
 
 ## Fases
 
@@ -44,7 +44,8 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | Jefes, tienda, pisos 2 en adelante, Assignment Anya, guardar y cargar | ⬜ | Sin probar en ninguna plataforma |
 | Vídeos y secuencias | ⬜ | Ahora se omiten y el juego sigue |
 | Menús MODS y TRUCOS | ⬜ | SELECT y SELECT+L+R |
-| Paquete para otras personas (convertidor + VPK) | ⬜ | El VPK ya no lleva datos del juego |
+| Paquete para otras personas (convertidor + VPK) | ✅ | Publicado como v0.1.0-alpha: VPK solo con el motor, probado en la Vita, y `deconv.exe`, probado solo en este PC. Nadie ajeno ha seguido la instalación |
+| Imagen de controles (`docs/controls.png`) | 🖥️ | Sale de `tools/make_controls.py`, con el mapeo del código y los botones por defecto del juego. Los controles no se han probado uno a uno a mano |
 
 ## Medidas en la Vita
 
@@ -173,7 +174,9 @@ Recortes para llegar a 60 fps (`DE_COMPLETO=1` los apaga en PC):
 
 ## Controles
 
-Cruz disparar/aceptar · Círculo saltar · Cuadrado mapa · Triángulo o mitad derecha táctil reciclar · L saltar · R disparar · mitad izquierda táctil especial · Start pausa · sticks mover y apuntar.
+![Mapa de controles](controls.png)
+
+Cruz disparar/aceptar · Círculo saltar · Cuadrado o Select mapa · Triángulo o mitad derecha táctil reciclar · L saltar · R disparar · mitad izquierda táctil especial · Start pausa · cruceta y stick izquierdo mover · stick derecho apuntar. El táctil vale en la pantalla o en el panel trasero.
 
 ## Decisiones pendientes
 
@@ -185,4 +188,5 @@ Cruz disparar/aceptar · Círculo saltar · Cuadrado mapa · Triángulo o mitad 
 2. Subir a 60 fps los combates cargados. Medir tienda, jefes y otros pisos. Bajar el parón de empezar la partida (~210 ms) y volver a medir el de la pantalla de fin (~0,35 s en la t32).
 3. Escuchar el sonido en la consola.
 4. Guardado, jefes y resto de pisos.
-5. Imagen de controles y resto de documentos de la guía de publicación.
+5. Averiguar la causa del congelamiento visto una vez en la versión pública.
+6. Menús MODS y TRUCOS. SELECT hoy abre el mapa (lo pone así el juego): al hacer MODS habrá que dejar el mapa solo en Cuadrado.
