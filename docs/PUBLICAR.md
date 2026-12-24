@@ -12,7 +12,7 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-**Esta versión no está probada en una PS Vita real**: los dos arreglos solo se han comprobado en PC.
+Probada en una PS Vita real después de publicarla: carga el tercer piso y se juega sin congelarse ni errores de GPU. En ese piso, con muchos enemigos, baja a 18-30 fps. El arreglo del modo de Anya solo se ha comprobado en PC.
 
 - Corregido un cierre al cargar un piso (el motor leía memoria que ya se había movido).
 - Corregido un cuelgue del modo de Anya en salas con contenedores de objetos.

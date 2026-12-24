@@ -2,7 +2,7 @@
 
 Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️ visto solo en PC o Vita3K · ⬜ sin empezar
 
-**Estado (24-12-2026): publicada la [0.2.1-alpha](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.1-alpha) (sin probar en la Vita) como preliminar, solo con el motor: 42-49 fps en salas normales.** La compilación personal, con scripts del juego pasados a C++ (no se publican), va a 58-60 fps con los enemigos normales y sin parones de más de 50 ms entre salas, salvo al entrar en la primera (~75 ms, t38). Con muchos enemigos acumulados baja (35,7 fps de media en la prueba de la t53). Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
+**Estado (24-12-2026): publicada la [0.2.1-alpha](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.1-alpha) como preliminar, solo con el motor: 42-49 fps en salas normales.** La compilación personal, con scripts del juego pasados a C++ (no se publican), va a 58-60 fps con los enemigos normales y sin parones de más de 50 ms entre salas, salvo al entrar en la primera (~75 ms, t38). Con muchos enemigos acumulados baja (35,7 fps de media en la prueba de la t53). Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
 
 ## Fases
 
@@ -42,9 +42,10 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | Cierre al entrar en la primera sala | ✅ | Causa encontrada y corregida (ver «Cierre −1,0»); no ha vuelto en las pruebas de la t06 a la t12, una de ellas (t09) de unos 25 minutos |
 | Sonido en la Vita | 🟡 | Suena según el registro de la t09 (31-42 voces, 1 corte); falta que alguien lo escuche. 58 WAV grandes pasados a OGG: de 357 a 185 MB. Falta copiar 1 de 544 archivos |
 | Recorrido de todas las salas | 🖥️ | 24-12: se entra en las 1284 salas en PC (partida nueva, jugador inmortal, unos 900 fotogramas cada una). 1282 aguantan; antes del arreglo había cierres al cargar pisos y 25 salas de Anya colgadas. No prueba que jefes, tiendas o pisos se puedan jugar |
-| Cierre al cargar pisos (lista de salas movida en memoria) | 🖥️ | El motor guardaba punteros a la lista de salas y los generadores de pisos duplican salas. Corregido en la 0.2.1-alpha; sin probar en la Vita |
-| `json_stringify` con referencias circulares | 🖥️ | Congelaba el modo de Anya al crear contenedores. Corregido en la 0.2.1-alpha; sin probar en la Vita |
-| Jugar jefes, tienda, pisos 2 en adelante, Assignment Anya, guardar y cargar | ⬜ | Solo se ha entrado en sus salas, sin jugarlas |
+| Cierre al cargar pisos (lista de salas movida en memoria) | ✅ | El motor guardaba punteros a la lista de salas y los generadores de pisos duplican salas. Corregido en la 0.2.1-alpha; en la Vita (t73, VPK publicado) carga el tercer piso y sigue jugando. Allí, con muchos enemigos, 18-30 fps |
+| `json_stringify` con referencias circulares | 🖥️ | Congelaba el modo de Anya al crear contenedores. Corregido en la 0.2.1-alpha; comprobado solo en PC |
+| Guardado y carga de partida | 🖥️ | Se escriben y se releen `save.sav`, `settings.sav` y `currentrun.sav`; **Continue** retoma en el piso 2 sin errores |
+| Jugar jefes, tienda, pisos 2 en adelante y Assignment Anya | ⬜ | Solo se ha entrado en sus salas, sin jugarlas |
 | Vídeos y secuencias | ⬜ | Ahora se omiten y el juego sigue |
 | Menú MODS (L+R+SELECT) | ✅ | Fuente del texto (la original, cuatro del sistema de la Vita y 15 libres, más las `.ttf` de `ux0:data/deadestate/fuentes/`) e interruptores solo visuales: partículas, sangre, restos, luces, sombras y polvo. Visto en la Vita: el menú, Press Start 2P en partida y todo apagado a 60 fps (partida ligera). Todo apagado, la lógica es igual en las 281 huellas; sin tocar nada, el juego sale idéntico. Las del sistema: vistas la de remates en el menú y la negrita en partida. Publicado en la 0.2.0-alpha |
 | Paquete para otras personas (convertidor + VPK) | ✅ | Publicado como v0.2.0-alpha: VPK solo con el motor, probado en la Vita, y `deconv.exe`, probado solo en este PC. Nadie ajeno ha seguido la instalación |
