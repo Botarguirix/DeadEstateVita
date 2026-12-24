@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.2.0-alpha
+# Dead Estate PSVITA v0.2.1-alpha
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,18 +12,21 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- **Menú MODS con L+R+SELECT** (SELECT solo sigue abriendo el mapa). Se cierra con ○ y guarda lo elegido.
-- **Fuente del texto:** la original, cuatro del sistema de la Vita y 15 letras libres (SIL OFL 1.1, avisos incluidos). Puedes añadir las tuyas en `ux0:data/deadestate/fuentes/`.
-- **Interruptores solo visuales:** partículas, sangre, restos en el suelo, luces, sombras y polvo. No cambian las reglas del juego. Sin luces, las salas oscuras se ven enteras.
-- Un vigilante anota en el registro dónde se paró el juego si se congela.
+**Esta versión no está probada en una PS Vita real**: los dos arreglos solo se han comprobado en PC.
+
+- Corregido un cierre al cargar un piso (el motor leía memoria que ya se había movido).
+- Corregido un cuelgue del modo de Anya en salas con contenedores de objetos.
+
+De la 0.2.0: menú MODS con L+R+SELECT (fuentes e interruptores visuales).
 
 ## Estado medido
 
-En una PS Vita real, **42-49 fps en las salas normales** y 28-40 con muchos enemigos a la vez. Empezar una partida para la imagen medio segundo. Las medidas de 58-60 fps del historial son de una compilación con atajos derivados del juego, que no se publican.
+Medido en la 0.2.0 en una PS Vita real: **42-49 fps en las salas normales** y 28-40 con muchos enemigos a la vez. Empezar una partida para la imagen medio segundo. Las medidas de 58-60 fps del historial son de una compilación con atajos derivados del juego, que no se publican.
 
 ## Problemas conocidos
 
 - **El juego puede quedarse congelado.** Pasó una vez en las pruebas y no se sabe la causa. Si te ocurre, cierra la aplicación y adjunta `ux0:data/deadestate/save/dead.log` en un aviso.
+- En PC, dos salas se atascan al entrar de golpe (una del piso 4 y la galería); no se sabe si pasa jugando.
 - Nadie ha jugado una partida entera a mano. Sin probar: jefes, tienda, guardado y los demás pisos.
 - El sonido no se ha comprobado de oído. Sin vídeos.
 
@@ -37,5 +40,5 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `devita.vpk`: `c599a2d66afc78919dbbe03567bb011e94f56a88ee28e596550f75b94a042abf`
-- `deconv.exe`: `d6abb3157e85fddfd1156b453acf27b509fc5ab547f470840d9ce1cd6318e359`
+- `devita.vpk`: `f224346064f85f90dc21edf2dcb33cc80911b5b634e730cd496660d329e960d7`
+- `deconv.exe`: `b819bb2d6be3de4f1b0e01d2ce1c91e90ef46d2b212ec199b0eadfcf294339c6`
