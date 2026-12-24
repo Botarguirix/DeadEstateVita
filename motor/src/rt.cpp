@@ -156,19 +156,21 @@ void Game::enterRoom(int r) {
         for (Inst* i : insts) { byId.erase(i->id); i->dead = true; Value::drop(V_OBJ, i); }
         insts.clear(); graveyard.clear(); if (keep) { sr.layers = std::move(layers); saved[room] = std::move(sr); }
     }
-    nextRoom = -1; layers.clear(); room = r; RoomDef& R = rooms[r]; parseRoom(R); for (auto& l : R.layers) { if (l.type == 1) pideSprite(l.bg.sprite); for (auto& q : l.spr) pideSprite(q.sprite); } roomW = R.w; roomH = R.h; orderDirty = true; for (auto& l : byObj) l.clear(); objSello++;
+    nextRoom = -1; layers.clear(); room = r; RoomDef& R = rooms[r]; parseRoom(R);
+    // R y sus listas no valen en cuanto se ejecute codigo del juego: room_duplicate/room_add mueven la lista de salas
+    const int ccSala = R.cc; const std::string nombre = R.name; for (auto& l : R.layers) { if (l.type == 1) pideSprite(l.bg.sprite); for (auto& q : l.spr) pideSprite(q.sprite); } roomW = R.w; roomH = R.h; orderDirty = true; for (auto& l : byObj) l.clear(); objSello++;
     for (Inst* i : pers) { insts.push_back(i); if (i->active) byObj[i->object].push_back(i); } objSello++;
-    std::vector<std::pair<Inst*, const RoomInst*>> fresh; auto sv = saved.find(r);
+    std::vector<std::pair<Inst*, RoomInst>> fresh; auto sv = saved.find(r);
     if (sv != saved.end()) { layers = std::move(sv->second.layers); for (Inst* i : sv->second.insts) { insts.push_back(i); byId[i->id] = i; if (i->active) byObj[i->object].push_back(i); } objSello++; saved.erase(sv); }
     else {
         std::unordered_map<int, int> il; for (auto& l : R.layers) { auto q = std::make_unique<LayerRt>(); q->id = l.id; q->name = l.name; q->type = l.type; q->depth = l.depth; q->x = l.x; q->y = l.y; q->hs = l.hs; q->vs = l.vs; q->visible = l.visible; q->bg = l.bg; if (l.type == 1) q->bg.id = nextLayer++; q->spr = l.spr; for (int k : l.insts) il[k] = (int)layers.size(); layers.push_back(std::move(q)); }
-        for (auto& ri : R.insts) { if (ri.obj < 0 || byId.count(ri.id)) continue; Inst* i = rawInst(ri.obj, ri.x, ri.y, ri.id); i->xs = ri.xs; i->ys = ri.ys; i->ang = ri.rot; i->imgSpd = ri.ispd; i->img = (float)ri.iidx; i->blend = ri.col & 0xFFFFFF; i->alpha = (ri.col >> 24) / 255.f; auto it = il.find(ri.id); if (it != il.end()) { i->layer = layers[it->second]->id; i->depth = layers[it->second]->depth; } fresh.push_back({i, &ri}); }
-        for (auto& p : fresh) { Inst* i = p.first; if (i->dead) continue; runEvent(i, 14, 0); if (p.second->pcc >= 0) runOn(p.second->pcc, i, i); runEvent(i, 0, 0); if (!i->dead && p.second->cc >= 0) runOn(p.second->cc, i, i); i->created = true; }
+        for (auto& ri : R.insts) { if (ri.obj < 0 || byId.count(ri.id)) continue; Inst* i = rawInst(ri.obj, ri.x, ri.y, ri.id); i->xs = ri.xs; i->ys = ri.ys; i->ang = ri.rot; i->imgSpd = ri.ispd; i->img = (float)ri.iidx; i->blend = ri.col & 0xFFFFFF; i->alpha = (ri.col >> 24) / 255.f; auto it = il.find(ri.id); if (it != il.end()) { i->layer = layers[it->second]->id; i->depth = layers[it->second]->depth; } fresh.push_back({i, ri}); }
+        for (auto& p : fresh) { Inst* i = p.first; if (i->dead) continue; runEvent(i, 14, 0); if (p.second.pcc >= 0) runOn(p.second.pcc, i, i); runEvent(i, 0, 0); if (!i->dead && p.second.cc >= 0) runOn(p.second.cc, i, i); i->created = true; }
         if (!started) { started = true; eventAll(7, 2); }
-        if (R.cc >= 0) { static Inst* dum = nullptr; if (!dum) { dum = new Inst(); dum->rc = 1; dum->lay = new Layout(); } runOn(R.cc, dum, dum); }
+        if (ccSala >= 0) { static Inst* dum = nullptr; if (!dum) { dum = new Inst(); dum->rc = 1; dum->lay = new Layout(); } runOn(ccSala, dum, dum); }
     }
     int nr = nextRoom; nextRoom = -1; eventAll(7, 4); if (nr >= 0 && nextRoom < 0) nextRoom = nr; sweep();
-    extern int limpiaSup(); const int ls = limpiaSup(); logf("[sala] %d %s (antes %d): %d instancias, %.0f ms, %d superficies (%d liberadas)\n", r, R.name.c_str(), prev, (int)insts.size(), nowMs() - t, gfx::supVivas(), ls);
+    extern int limpiaSup(); const int ls = limpiaSup(); logf("[sala] %d %s (antes %d): %d instancias, %.0f ms, %d superficies (%d liberadas)\n", r, nombre.c_str(), prev, (int)insts.size(), nowMs() - t, gfx::supVivas(), ls);
 }
 void initGlobals();
 void Game::start() {

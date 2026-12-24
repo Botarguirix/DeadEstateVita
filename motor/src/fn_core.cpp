@@ -180,11 +180,12 @@ FN(ds_priority_delete_min) { return prio(a, false, true); }
 
 // ---- JSON
 static void jesc(std::string& o, const std::string& s) { o += '"'; for (char ch : s) switch (ch) { case '"': o += "\\\""; break; case '\\': o += "\\\\"; break; case '\n': o += "\\n"; break; case '\r': o += "\\r"; break; case '\t': o += "\\t"; break; default: if ((uint8_t)ch < 32) { char b[8]; std::snprintf(b, sizeof b, "\\u%04x", ch); o += b; } else o += ch; } o += '"'; }
+static std::vector<const void*> jCamino;   // objetos abiertos: una referencia circular se escribe como null (si no, la salida crece sin fin)
 static void jput(std::string& o, const Value& v, int dep) {
     if (dep > 40) { o += "null"; return; }
     switch (v.t) { case V_REAL: { char b[40]; if (v.r == std::floor(v.r) && std::fabs(v.r) < 1e15) std::snprintf(b, sizeof b, "%.1f", v.r); else std::snprintf(b, sizeof b, "%.15g", v.r); o += b; break; } case V_BOOL: o += v.r > 0.5 ? "true" : "false"; break; case V_I64: o += std::to_string(v.i); break; case V_STR: jesc(o, v.s->s); break;
-    case V_ARR: o += '['; for (size_t k = 0; k < v.a->v.size(); k++) { if (k) o += ','; jput(o, v.a->v[k], dep + 1); } o += ']'; break;
-    case V_OBJ: { if (v.o->kind == O_METHOD) { o += "null"; break; } o += '{'; bool f = true; for (size_t k = 0; k < v.o->lay->ids.size() && k < v.o->f.size(); k++) { const Value& x = v.o->f[k]; if (x.t == V_UNSET || (x.t == V_OBJ && x.o->kind == O_METHOD)) continue; if (!f) o += ','; f = false; jesc(o, G.names[v.o->lay->ids[k]]); o += ':'; jput(o, x, dep + 1); } o += '}'; break; } default: o += "null"; } }
+    case V_ARR: { if (std::find(jCamino.begin(), jCamino.end(), (const void*)v.a) != jCamino.end()) { o += "null"; break; } jCamino.push_back(v.a); o += '['; for (size_t k = 0; k < v.a->v.size(); k++) { if (k) o += ','; jput(o, v.a->v[k], dep + 1); } o += ']'; jCamino.pop_back(); break; }
+    case V_OBJ: { if (v.o->kind == O_METHOD || std::find(jCamino.begin(), jCamino.end(), (const void*)v.o) != jCamino.end()) { o += "null"; break; } jCamino.push_back(v.o); o += '{'; bool f = true; for (size_t k = 0; k < v.o->lay->ids.size() && k < v.o->f.size(); k++) { const Value& x = v.o->f[k]; if (x.t == V_UNSET || (x.t == V_OBJ && x.o->kind == O_METHOD)) continue; if (!f) o += ','; f = false; jesc(o, G.names[v.o->lay->ids[k]]); o += ':'; jput(o, x, dep + 1); } o += '}'; jCamino.pop_back(); break; } default: o += "null"; } }
 Value jsonStr(const Value& v, bool) { std::string o; jput(o, v, 0); return Value(o); }
 struct JP { const std::string& s; size_t p = 0; bool maps, bad = false;
     void ws() { while (p < s.size() && std::isspace((uint8_t)s[p])) p++; }

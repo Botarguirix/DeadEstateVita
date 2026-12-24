@@ -27,6 +27,13 @@ static volatile int gMst = 0; static HANDLE gMain; static std::map<std::pair<DWO
 static DWORD WINAPI muestra(void*) { timeBeginPeriod(1); while (gMst < 2) { Sleep(1); if (gMst != 1) continue; CONTEXT c; c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER; DWORD64 ip = 0, q = 0; static const DWORD64 b = (DWORD64)GetModuleHandle(nullptr); const DWORD64 e = b + 0x400000; if (SuspendThread(gMain) == (DWORD)-1) continue; if (GetThreadContext(gMain, &c)) { ip = c.Rip; if (ip < b || ip >= e) for (DWORD64* r = (DWORD64*)c.Rsp, *l = r + 120; r < l; r++) if (*r > b + 0x1000 && *r < e) { q = *r; break; } } ResumeThread(gMain); if (ip) gMh[{ip, q}]++; } return 0; }
 static void muestraFin() { gMst = 2; Sleep(20); DWORD64 b = (DWORD64)GetModuleHandle(nullptr); FILE* f = std::fopen("work/muestra.txt", "w"); if (!f) return; for (auto& p : gMh) { HMODULE m = nullptr; char nm[260] = "-"; if (p.first.second && GetModuleHandleExA(6, (LPCSTR)p.first.first, &m)) GetModuleFileNameA(m, nm, 260); const char* z = std::strrchr(nm, 92); std::fprintf(f, "%llx %d %s\n", (unsigned long long)((p.first.second ? p.first.second - 1 : p.first.first) - b), p.second, p.first.second ? (z ? z + 1 : nm) : "-"); } std::fclose(f); }
 #endif
+#ifdef _WIN32
+// al fallar, direcciones relativas al ejecutable (addr2line -e derun.exe -f -C 0x140000000+X)
+extern std::string vmStack();
+static volatile long gLatidoPc = 0;   // fotograma en curso; el vigilante avisa si deja de avanzar
+static DWORD WINAPI vigila(void*) { long u = -1; int q = 0; for (;;) { Sleep(1000); if (gLatidoPc != u) { u = gLatidoPc; q = 0; } else if (u > 0 && ++q == 15) { std::printf("[colgado] f%ld scripts %s\n", u, vmStack().c_str()); std::fflush(stdout); ExitProcess(97); } } }
+static LONG WINAPI caida(EXCEPTION_POINTERS* e) { const DWORD64 b = (DWORD64)GetModuleHandle(nullptr); void* p[40]; const int n = RtlCaptureStackBackTrace(0, 40, p, nullptr); std::printf("[caida] codigo %08lx en %llx\n[caida] pila", e->ExceptionRecord->ExceptionCode, (unsigned long long)((DWORD64)e->ExceptionRecord->ExceptionAddress - b)); for (int k = 0; k < n; k++) std::printf(" %llx", (unsigned long long)((DWORD64)p[k] - b)); std::printf("\n[caida] rax %llx rbx %lld", e->ContextRecord->Rax, (long long)(int)e->ContextRecord->Rbx); std::printf("\n[caida] scripts %s\n", vmStack().c_str()); std::fflush(stdout); return EXCEPTION_EXECUTE_HANDLER; }
+#endif
 static int mapKey(SDL_Keycode k) {
     if (k >= SDLK_a && k <= SDLK_z) return 'A' + (k - SDLK_a); if (k >= SDLK_0 && k <= SDLK_9) return '0' + (k - SDLK_0); if (k >= SDLK_F1 && k <= SDLK_F12) return 112 + (k - SDLK_F1);
     switch (k) { case SDLK_LEFT: return 37; case SDLK_UP: return 38; case SDLK_RIGHT: return 39; case SDLK_DOWN: return 40; case SDLK_ESCAPE: return 27; case SDLK_RETURN: return 13; case SDLK_SPACE: return 32; case SDLK_BACKSPACE: return 8; case SDLK_TAB: return 9; case SDLK_LSHIFT: case SDLK_RSHIFT: return 16; case SDLK_LCTRL: case SDLK_RCTRL: return 17; case SDLK_LALT: return 18; } return -1; }
@@ -35,6 +42,9 @@ static void grab(std::vector<uint8_t>& px) { px.resize(960 * 540 * 3); glPixelSt
 static void saveBmp(const std::string& path) { std::vector<uint8_t> px; grab(px); FILE* f = std::fopen(path.c_str(), "wb"); if (!f) return; uint32_t n = 960 * 540 * 3; uint8_t h[54] = {'B', 'M'}; auto put = [&](int o, uint32_t v) { std::memcpy(h + o, &v, 4); }; put(2, 54 + n); put(10, 54); put(14, 40); put(18, 960); put(22, 540); h[26] = 1; h[28] = 24; put(34, n); std::fwrite(h, 1, 54, f); std::fwrite(px.data(), 1, n, f); std::fclose(f); }
 int main(int argc, char** argv) {
     if (argc < 3) { std::printf("uso: derun datos partidas [opciones]\n"); return 2; }
+    #ifdef _WIN32
+    SetUnhandledExceptionFilter(caida); CreateThread(nullptr, 0, vigila, nullptr, 0, nullptr);
+#endif
     G.cfg.data = argv[1]; G.cfg.save = argv[2]; MK(argv[2]); int frames = -1, hashN = 0, dump = -1, bot = -1; std::string ver; std::vector<std::array<int, 3>> ejes; bool turbo = false, prof = false; struct Ev { int f, tipo, k; bool on; }; std::vector<Ev> evs; std::vector<std::pair<int, std::string>> shots, gos;
     for (int i = 3; i < argc; i++) { std::string o = argv[i]; auto nx = [&] { return i + 1 < argc ? argv[++i] : (char*)"0"; };
         if (o == "--frames") frames = std::atoi(nx()); else if (o == "--turbo") turbo = true; else if (o == "--prof") prof = gProf = true; else if (o == "--verbose") G.cfg.verbose = true; else if (o == "--det") G.cfg.seed = std::atoi(nx()); else if (o == "--hash") hashN = std::atoi(nx());
@@ -68,6 +78,9 @@ int main(int argc, char** argv) {
         if (bot >= 0 && f >= bot) botStep(f, gp);
         for (int k = 0; k < 256; k++) { G.in.keyP[k] = cur[k] && !G.in.key[k]; G.in.keyR[k] = !cur[k] && G.in.key[k]; G.in.key[k] = cur[k]; } bool gm[16]; for (int k = 0; k < 16; k++) gm[k] = gp[k]; menu = mods::entrada(gm); for (int k = 0; k < 16; k++) { G.in.gpP[k] = gm[k] && !G.in.gp[k]; G.in.gpR[k] = !gm[k] && G.in.gp[k]; G.in.gp[k] = gm[k]; } for (int k = 1; k < 4; k++) { G.in.mbP[k] = mb[k] && !G.in.mb[k]; G.in.mbR[k] = !mb[k] && G.in.mb[k]; G.in.mb[k] = mb[k]; }
         for (auto& g : gos) if (g.first == f) { auto it = G.assetIdx.find(g.second); if (it != G.assetIdx.end()) G.gotoRoom(it->second); else logf("[pc] sala %s no existe\n", g.second.c_str()); }
+        #ifdef _WIN32
+        gLatidoPc = f;
+#endif
         if (turbo && gMst != 1) audio::mix(mud.data(), 735); double a = nowMs(); if (!menu && !G.step()) break; double b = nowMs(); { static const char* tz = std::getenv("DE_TRAZA"); gfx::gTraza = tz && std::atoi(tz) == f; if (tz) gfx::setDiscard(f < std::atoi(tz) - 12); } gfx::beginFrame(); if (menu) mods::dibuja(G.cfg.w, G.cfg.h); else G.draw(); gfx::endFrame(); double c = nowMs(); tS += b - a; tD += c - b; peor = std::max(peor, c - a); cuenta++;
         for (auto& s : shots) if (s.first == f) saveBmp(s.second);
         if (hashN && f % hashN == 0) { std::vector<uint8_t> px; grab(px); uint64_t h = 1469598103934665603ull; for (uint8_t v : px) h = (h ^ v) * 1099511628211ull; uint64_t l = 1469598103934665603ull; const char* sin = std::getenv("DE_HUELLA_SIN"); for (Inst* i : G.insts) if (!sin || G.objs[i->object].name != sin) for (float v : {i->x, i->y, i->img, (float)i->object}) { uint32_t u; std::memcpy(&u, &v, 4); l = (l ^ u) * 1099511628211ull; } std::printf("[huella] %d %016llx %016llx\n", f, (unsigned long long)l, (unsigned long long)h); }

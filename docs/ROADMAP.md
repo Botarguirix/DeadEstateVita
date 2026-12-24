@@ -41,7 +41,10 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | Intérprete compilado en modo ARM | ✅ | Probado en la t16: sin mejora apreciable, descartado |
 | Cierre al entrar en la primera sala | ✅ | Causa encontrada y corregida (ver «Cierre −1,0»); no ha vuelto en las pruebas de la t06 a la t12, una de ellas (t09) de unos 25 minutos |
 | Sonido en la Vita | 🟡 | Suena según el registro de la t09 (31-42 voces, 1 corte); falta que alguien lo escuche. 58 WAV grandes pasados a OGG: de 357 a 185 MB. Falta copiar 1 de 544 archivos |
-| Jefes, tienda, pisos 2 en adelante, Assignment Anya, guardar y cargar | ⬜ | Sin probar en ninguna plataforma |
+| Recorrido de todas las salas | 🖥️ | 24-12: se entra en las 1284 salas en PC (partida nueva, jugador inmortal, unos 900 fotogramas cada una). 1282 aguantan; antes del arreglo había cierres al cargar pisos y 25 salas de Anya colgadas. No prueba que jefes, tiendas o pisos se puedan jugar |
+| Cierre al cargar pisos (lista de salas movida en memoria) | 🖥️ | El motor guardaba punteros a la lista de salas y los generadores de pisos duplican salas. Corregido; **no está en la 0.2.0-alpha publicada** |
+| `json_stringify` con referencias circulares | 🖥️ | Congelaba el modo de Anya al crear contenedores. Corregido; **no está en la 0.2.0-alpha publicada** |
+| Jugar jefes, tienda, pisos 2 en adelante, Assignment Anya, guardar y cargar | ⬜ | Solo se ha entrado en sus salas, sin jugarlas |
 | Vídeos y secuencias | ⬜ | Ahora se omiten y el juego sigue |
 | Menú MODS (L+R+SELECT) | ✅ | Fuente del texto (la original, cuatro del sistema de la Vita y 15 libres, más las `.ttf` de `ux0:data/deadestate/fuentes/`) e interruptores solo visuales: partículas, sangre, restos, luces, sombras y polvo. Visto en la Vita: el menú, Press Start 2P en partida y todo apagado a 60 fps (partida ligera). Todo apagado, la lógica es igual en las 281 huellas; sin tocar nada, el juego sale idéntico. Las del sistema: vistas la de remates en el menú y la negrita en partida. Publicado en la 0.2.0-alpha |
 | Paquete para otras personas (convertidor + VPK) | ✅ | Publicado como v0.2.0-alpha: VPK solo con el motor, probado en la Vita, y `deconv.exe`, probado solo en este PC. Nadie ajeno ha seguido la instalación |
@@ -142,6 +145,7 @@ En PC su lógica es idéntica en las 281 comparaciones y el conversor genera los
 
 ## Problemas conocidos
 
+- **Dos salas se atascan en PC al entrar de golpe:** `rmFloor4_Main54` (bucle de un enemigo que no encuentra salida de la pared) y `rmGallery` (un fotograma de más de 15 s o bucle). Sin saber si pasa jugando ni si es del motor.
 - **Congelamiento sin causa conocida (versión pública, t40).** La imagen se quedó fija en una sala normal hacia el fotograma 2.400-2.650, con el registro cortado y sin aviso de bucle largo en los scripts. No se repitió en t39, t41 ni en 24 partidas de PC. No se sabe si afecta también a la versión con scripts en C++. Con un vigilante que anota dónde se para cada hilo se jugaron cinco partidas más (t42-t46) sin que volviera a pasar: una vez en ocho partidas de consola.
 - **Escenario en negro, corregido en la t33.** Con los recortes puestos, a veces solo se veía el HUD: la imagen final aplazada se perdía si se pedía mientras el HUD descansaba. En la partida de PC afectaba a 92 de 281 fotogramas comparados. Las comprobaciones no lo delataban porque daban por normales las diferencias de imagen de los recortes. No se sabe cuánto se veía en la Vita en las versiones anteriores.
 - `DE_TRAZA` (solo PC) altera la imagen del fotograma que traza: no usarla junto con `--shot`.
