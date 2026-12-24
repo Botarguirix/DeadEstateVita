@@ -1,4 +1,5 @@
 #include "mods.h"
+#include <cstdlib>
 #include "gfx.h"
 #include "rt.h"
 #include "../third_party/stb_truetype.h"
@@ -15,7 +16,7 @@ struct Ttf { std::string nombre, ruta; };
 std::vector<Ttf> gTtf; std::string gIni; Sistema gSis = nullptr;
 constexpr int kSis = 4;   // en la lista van primero: original, las 4 del sistema y las .ttf
 int gFuente = 0, gFila = 0; bool gAbierto = false, gSoltar = false; bool gAnt[16] = {};
-bool gVer[6] = {true, true, true, true, true, true};   // particulas, sangre, restos, luces, sombras, polvo
+bool gVer[6] = {true, true, true, true, true, std::getenv("DE_COMPLETO") != nullptr};   // particulas, sangre, restos, luces, sombras, polvo (apagado de serie: recorte, ~4 fps en los jefes)
 const char* const kClave[6] = {"particulas", "sangre", "restos", "luces", "sombras", "polvo"};
 const char* const kNombre[6] = {"Partículas / Particles", "Sangre / Blood", "Restos en el suelo / Debris", "Luces / Lighting", "Sombras / Shadows", "Polvo / Dust"};
 constexpr int kFilas = 8;   // fuente, 6 interruptores, volver
@@ -124,6 +125,7 @@ void init(const std::vector<std::string>& carpetas, const std::string& ini) {
 bool abierto() { return gAbierto; }
 int fuente() { return gFuente; }
 bool particulas() { return gVer[0]; }
+void pon(int i, bool v) { if (i >= 0 && i < 6) gVer[i] = v; }
 bool sinSangre() { return !gVer[1]; }
 
 bool oculto(int obj) {

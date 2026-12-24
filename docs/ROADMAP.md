@@ -45,6 +45,8 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | Cierre al cargar pisos (lista de salas movida en memoria) | ✅ | El motor guardaba punteros a la lista de salas y los generadores de pisos duplican salas. Corregido en la 0.2.1-alpha; en la Vita (t73, VPK publicado) carga el tercer piso y sigue jugando. Allí, con muchos enemigos, 18-30 fps |
 | `json_stringify` con referencias circulares | 🖥️ | Congelaba el modo de Anya al crear contenedores. Corregido en la 0.2.1-alpha; comprobado solo en PC |
 | Guardado y carga de partida | 🖥️ | Se escriben y se releen `save.sav`, `settings.sav` y `currentrun.sav`; **Continue** retoma en el piso 2 sin errores |
+| Combates de jefe | 🖥️ | Las 48 salas de jefe aguantan unos 7.000 fotogramas cada una en PC (bot inmortal), sin cierres, cuelgues ni avisos. No prueba que se puedan ganar |
+| Tienda, jefes y otros pisos en la Vita | ✅ | Recorrido t76 sin cuelgues ni errores de GPU (saltando a cada sala): tienda 57-58 fps, jefes de los pisos 1 y 2 a 37-49, pisos 2 y 4 a 44-50, piso 3 a 59,9 con sus enemigos (18-30 con 20 añadidos). Sin jugarlos |
 | Jugar jefes, tienda, pisos 2 en adelante y Assignment Anya | ⬜ | Solo se ha entrado en sus salas, sin jugarlas |
 | Vídeos y secuencias | ⬜ | Ahora se omiten y el juego sigue |
 | Menú MODS (L+R+SELECT) | ✅ | Fuente del texto (la original, cuatro del sistema de la Vita y 15 libres, más las `.ttf` de `ux0:data/deadestate/fuentes/`) e interruptores solo visuales: partículas, sangre, restos, luces, sombras y polvo. Visto en la Vita: el menú, Press Start 2P en partida y todo apagado a 60 fps (partida ligera). Todo apagado, la lógica es igual en las 281 huellas; sin tocar nada, el juego sale idéntico. Las del sistema: vistas la de remates en el menú y la negrita en partida. Publicado en la 0.2.0-alpha |
@@ -144,6 +146,10 @@ Compilada desde una copia limpia del repo. Publicada como v0.1.0-alpha (prelimin
 
 En PC su lógica es idéntica en las 281 comparaciones y el conversor genera los mismos datos. En la consola, el hilo de OpenGL tarda ~19-22 ms por fotograma.
 
+## Qué pesa cada efecto (Vita, jefe del piso 1, t80)
+
+Partiendo de 43 fps, apagando en este orden: partículas +1, luces +2, sombras +5, polvo +3 a +5; con sangre y restos también, 55-56. Manda la GPU: la sala de jefe usa 14 pasadas frente a unas 7 de una normal. En el combate con enemigos del piso 1, todo apagado sube de 49,3 a 53,1 fps de media (t77 y t78, una tanda cada una).
+
 ## Problemas conocidos
 
 - **Dos salas se atascan en PC al entrar de golpe:** `rmFloor4_Main54` (bucle de un enemigo que no encuentra salida de la pared) y `rmGallery` (un fotograma de más de 15 s o bucle). Sin saber si pasa jugando ni si es del motor.
@@ -171,6 +177,7 @@ En PC su lógica es idéntica en las 281 comparaciones y el conversor genera los
 
 Recortes para llegar a 60 fps (`DE_COMPLETO=1` los apaga en PC):
 
+- Polvo en suspensión: apagado de serie (se enciende en el menú MODS). En los jefes da unos 2-3 fps (t81: 44-47 y 47-48 fps).
 - Textos animados con contorno: la ondulación se refresca cada 8 fotogramas; si cambian las letras visibles, al momento.
 - HUD (vida, arma, mapa y dinero): se refresca a 30 por segundo y puede ir un fotograma por detrás. La mirilla va siempre a ritmo completo.
 - Sin las partículas del frasco de vida.
@@ -191,9 +198,16 @@ Cruz disparar/aceptar · Círculo saltar · Cuadrado o Select mapa · Triángulo
 
 ## Próximos pasos
 
-1. Mirar en la pantalla de la consola que la imagen, el HUD y los textos se vean bien: los colores y los recortes solo se han comprobado en PC.
-2. Subir a 60 fps los combates cargados. Medir tienda, jefes y otros pisos. Bajar el parón de empezar la partida (~210 ms) y volver a medir el de la pantalla de fin (~0,35 s en la t32).
-3. Escuchar el sonido en la consola.
-4. Guardado, jefes y resto de pisos.
-5. Averiguar la causa del congelamiento visto una vez en la versión pública.
-6. Probar a mano en el menú MODS cada fuente y cada interruptor, y medir cuánto ahorra cada uno en los combates.
+Se pueden hacer sin el usuario:
+
+1. 60 fps en los jefes (44-48): reducir las pasadas de GPU de esas salas.
+2. Bajar los parones al empezar partida y al entrar en salas (150-300 ms).
+3. Las dos salas que se atascan al entrar de golpe.
+4. Vídeos, cuando se decida si se convierten.
+
+Necesitan a una persona con la consola:
+
+5. Mirar la imagen, el HUD y los textos, y probar los controles uno a uno.
+6. Escuchar el sonido.
+7. Jugar una partida: jefes, tienda, guardar y continuar, Assignment Anya.
+8. El congelamiento visto una vez (t40): no se ha repetido. Los punteros colgantes corregidos en la 0.2.1 son un posible origen, sin demostrar.

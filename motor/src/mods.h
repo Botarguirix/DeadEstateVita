@@ -18,6 +18,8 @@ int fuente();                  // 0 = la original del juego
 bool particulas();
 bool oculto(int objeto);       // objeto que no se dibuja con los interruptores puestos
 bool sinSangre();
+void pon(int i, bool v);       // interruptor i desde el guion de pruebas (0 particulas ... 5 polvo); no se guarda
+void pon(int i, bool v);       // interruptor i desde el guion de pruebas (0 particulas ... 5 polvo); no se guarda
 // letra c de la fuente elegida con una H de 'alto' pixeles; false = no la tiene (usar la del juego)
 bool letra(uint32_t c, int alto, Letra& l);
 }
