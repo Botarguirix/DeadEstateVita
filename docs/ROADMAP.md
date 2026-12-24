@@ -2,7 +2,7 @@
 
 Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️ visto solo en PC o Vita3K · ⬜ sin empezar
 
-**Estado (24-12-2026): publicada la [0.2.1-alpha](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.1-alpha) como preliminar, solo con el motor: 42-49 fps en salas normales.** La compilación personal, con scripts del juego pasados a C++ (no se publican), va a 58-60 fps con los enemigos normales y sin parones de más de 50 ms entre salas, salvo al entrar en la primera (~75 ms, t38). Con muchos enemigos acumulados baja (35,7 fps de media en la prueba de la t53). Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
+**Estado (24-12-2026): publicada la [0.2.2-alpha](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.2-alpha) como preliminar, solo con el motor: 42-49 fps en salas normales.** La compilación personal, con scripts del juego pasados a C++ (no se publican), va a 58-60 fps con los enemigos normales y sin parones de más de 50 ms entre salas, salvo al entrar en la primera (~75 ms, t38). Con muchos enemigos acumulados baja (35,7 fps de media en la prueba de la t53). Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
 
 ## Fases
 
@@ -137,6 +137,8 @@ En la t01: heap 23 MB y texturas 47 MB en juego; 149 MB de memoria de vitaGL lib
 Compilada desde una copia limpia del repo. Publicada como v0.1.0-alpha (preliminar); el VPK es el de las pruebas t42-t46.
 
 **v0.2.0-alpha** (menú MODS), también desde una copia limpia: en PC, lógica idéntica en 281 comparaciones; en la Vita (t67-t69), sin errores de GPU ni congelamientos, 42-49 fps en salas normales y 32-39 de media en el combate grande.
+
+**v0.2.2-alpha** (polvo apagado de serie), copia limpia: en PC, lógica idéntica en 281 comparaciones; en la Vita (t82), sin errores ni cuelgues, 30-32 fps en el jefe del piso 1 y unos 39 en el piso 3.
 
 | Build | Fps en salas normales | Empezar la partida | Nota |
 |---|---|---|---|

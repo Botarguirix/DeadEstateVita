@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.2.1-alpha
+# Dead Estate PSVITA v0.2.2-alpha
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,16 +12,13 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-Probada en una PS Vita real después de publicarla: carga el tercer piso y se juega sin congelarse ni errores de GPU. En ese piso, con muchos enemigos, baja a 18-30 fps. El arreglo del modo de Anya solo se ha comprobado en PC.
+- El polvo en suspensión queda apagado de serie para ganar fps. Se enciende en el menú MODS (L+R+SELECT). Si ya tenías opciones guardadas, se respetan.
 
-- Corregido un cierre al cargar un piso (el motor leía memoria que ya se había movido).
-- Corregido un cuelgue del modo de Anya en salas con contenedores de objetos.
-
-De la 0.2.0: menú MODS con L+R+SELECT (fuentes e interruptores visuales).
+De la 0.2.1: corregidos un cierre al cargar un piso y un cuelgue del modo de Anya.
 
 ## Estado medido
 
-Medido en la 0.2.0 en una PS Vita real: **42-49 fps en las salas normales** y 28-40 con muchos enemigos a la vez. Empezar una partida para la imagen medio segundo. Las medidas de 58-60 fps del historial son de una compilación con atajos derivados del juego, que no se publican.
+Esta compilación, probada en una PS Vita real, sin cuelgues ni errores de GPU: 30-32 fps en el jefe del primer piso y unos 39 en el tercer piso. En las primeras salas normales, la 0.2.0 dio 42-49 fps. Las medidas de 58-60 fps del historial son de una compilación con atajos derivados del juego, que no se publican.
 
 ## Problemas conocidos
 
@@ -40,5 +37,5 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `devita.vpk`: `f224346064f85f90dc21edf2dcb33cc80911b5b634e730cd496660d329e960d7`
-- `deconv.exe`: `b819bb2d6be3de4f1b0e01d2ce1c91e90ef46d2b212ec199b0eadfcf294339c6`
+- `devita.vpk`: `414d5f05842ea45e0d7179ff630fd8e52e44cf77f187aa8b605af2b0ad0653d4`
+- `deconv.exe`: `35beb5aee5189ca5575305c99bc9406a51c7ba7b9f091356c58c48da0c01a214`
