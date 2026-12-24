@@ -74,6 +74,14 @@ static int outThread(SceSize, void*) {
     return 0;
 }
 static int logThread(SceSize, void*) { for (;;) { sceKernelDelayThread(2000000); logFlush(); } return 0; }
+// Vigilante: si el juego deja de avanzar 4 s, apunta que hace cada hilo (hasta 3 veces). Duerme casi siempre.
+namespace gfx { int colaEstado(char* b, size_t n); } std::string vmStack(); static volatile int gLatido = 0, gFaseV = 0; static SceUID gPrincipal = -1;
+static int vigilante(SceSize, void*) {
+    int ult = -1, quieto = 0, av = 0; for (;;) { sceKernelDelayThread(1000000); if (gLatido != ult || !gLatido) { ult = gLatido; quieto = 0; continue; } if (++quieto < 4 || quieto % 4 || av >= 3) continue; av++;
+        char q[160]; const SceUID gl = gfx::colaEstado(q, sizeof q); auto est = [](const char* n, SceUID id) { SceKernelThreadInfo t{}; t.size = sizeof t; const int r = sceKernelGetThreadInfo(id, &t); logf("[colgado] hilo %s: %x estado %d espera %d en %x\n", n, r, (int)t.status, (int)t.waitType, (unsigned)t.waitId); };
+        logf("[colgado] f%d fase %d, %d s | %s\n", ult, gFaseV, quieto, q); est("juego", gPrincipal); est("gl", gl); logFlush(); logf("[colgado] pila: %s\n", vmStack().c_str()); logFlush(); }
+    return 0;
+}
 static void hilo(const char* n, SceKernelThreadEntry f, int pri, int cpu) { SceUID t = sceKernelCreateThread(n, f, pri, 0x10000, 0, cpu, nullptr); if (t >= 0) sceKernelStartThread(t, 0, nullptr); }
 
 static void showError(const std::string& m) {
@@ -102,6 +110,7 @@ int main() {
     struct Ev { int f, k; bool on; }; std::vector<Ev> evs; int mideF = -1, sinHilo = 0, bot = -1, fin = -1, rapido = 0; bool guion = false;
     if (FILE* f = std::fopen((save + "/guion.txt").c_str(), "r")) { char l[128]; while (std::fgets(l, sizeof l, f)) { int a = 0, b = 0, c = 0; if (std::sscanf(l, "pad %d %d %d", &a, &b, &c) == 3) { evs.push_back({a, b & 15, true}); evs.push_back({a + c, b & 15, false}); } else if (char q[32], nm[64]; std::sscanf(l, "%31s %d %63s", q, &a, nm) == 3) ods.push_back({a, q, nm}); else if (std::sscanf(l, "rapido %d", &a) == 1) rapido = a; else if (std::sscanf(l, "perfil %d", &a) == 1) gProf = gfx::gCrono = a; else if (std::sscanf(l, "nativas %d", &a) == 1) gNat = a; else if (std::sscanf(l, "midegpu %d", &a) == 1) gfx::mideGpu(a); else if (std::sscanf(l, "sinhilogl %d", &a) == 1) sinHilo = a; else if (std::sscanf(l, "sinculling %d", &a) == 1) gfx::gSinCulling = a; else if (std::sscanf(l, "bot %d", &a) == 1) bot = a; else if (std::sscanf(l, "semilla %d", &a) == 1) G.cfg.seed = a; else if (std::sscanf(l, "fin %d", &a) == 1) fin = a; } std::fclose(f); guion = true; logf("[vita] guion de pruebas: %d pulsaciones, bot %d, fin %d\n", (int)evs.size() / 2, bot, fin); }
     if (!sinHilo) gfx::arrancaCola(); logf("[gfx] OpenGL en %s\n", sinHilo ? "el hilo del juego" : "su propio hilo");
+    gPrincipal = sceKernelGetThreadId(); hilo("de_vigila", vigilante, 0x10000100, 0);
     G.start(); bootMark("start ok"); logf("[vita] arranque %.0f ms\n", nowMs() - t0);
     bool ev[16] = {}; double tS = 0, tD = 0, tE = 0, peor = 0; int n = 0, tarde = 0; uint64_t ini = sceKernelGetProcessTimeWide(), prev = ini;
     for (int f = 0; fin < 0 || f < fin; f++) {
@@ -115,7 +124,7 @@ int main() {
         for (int k = 0; k < 16; k++) { G.in.gpP[k] = gp[k] && !G.in.gp[k]; G.in.gpR[k] = !gp[k] && G.in.gp[k]; G.in.gp[k] = gp[k]; }
         if (mideF == f) { gfx::vaciaCola(); gEscN = 0; gMideEsc = true; }
         else if (mideF >= 0 && f == mideF + 1) { gfx::vaciaCola(); gMideEsc = false; mideF = -1; unsigned s = 0; for (int k = 0; k < gEscN; k++) { Esc& e = gEsc[k]; s += e.us; logf("[escena] %2d %4ux%-4u %p prof %d, %3u dibujos %5u indices: %5u us\n", k, e.w, e.h, e.dat, (int)e.prof, e.dib, e.ind, e.us); } logf("[escena] total %u us en %d escenas\n", s, (int)gEscN); }
-        double a = nowMs(); if (!G.step()) break; double m = nowMs(); gfx::setDiscard(f < rapido); gfx::beginFrame(); G.draw(); gfx::endFrame(); double z = nowMs(); if (f >= rapido || f % 8 == 0) gfx::presenta(); tE += nowMs() - z;   // vitaGL libera recursos (lista fija) al entregar: nunca dejar de hacerlo
+        gLatido = f + 1; gFaseV = 1; double a = nowMs(); if (!G.step()) break; double m = nowMs(); gFaseV = 2; gfx::setDiscard(f < rapido); gfx::beginFrame(); G.draw(); gfx::endFrame(); double z = nowMs(); gFaseV = 3; if (f >= rapido || f % 8 == 0) gfx::presenta(); gFaseV = 4; tE += nowMs() - z;   // vitaGL libera recursos (lista fija) al entregar: nunca dejar de hacerlo
         if (f < 3) { char t[32]; std::snprintf(t, sizeof t, "frame %d", f); bootMark(t); }
         uint64_t now = sceKernelGetProcessTimeWide(); if (now - prev > 17500) tarde++; prev = now; tS += m - a; tD += z - m; peor = std::max(peor, z - a); n++; { extern int preparaCodigo(double); static bool listo = false; const double hueco = 11 - (z - a); if (!listo && f > 120 && hueco > 1 && !preparaCodigo(std::min(6.0, hueco))) { listo = true; logf("[codigo] preparado entero en f%d\n", f); } } { static double w0 = 0; static int l0 = 0; auto& pq = gfx::perf(); const double w = pq.waitMs - (pq.waitMs < w0 ? 0 : w0); const int l = pq.loads - (pq.loads < l0 ? 0 : l0); std::string q = gfx::esperadas(); if (z - a > 40) logf("[paron] f%d sala %d: logica %.0f ms, dibujo %.0f ms (esperando paginas %.0f ms:%s), %d subidas\n", f, G.room, m - a, z - m, w, q.c_str(), l); w0 = pq.waitMs; l0 = pq.loads; }
         if (now - ini >= 5000000) {

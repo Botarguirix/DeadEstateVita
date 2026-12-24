@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
+set(DE_VERSION "00.10")   # 0.1.0-alpha
 set(CORE src/data.cpp src/vm.cpp src/rt.cpp src/fn_core.cpp src/fn_inst.cpp src/fn_draw.cpp src/fn_part.cpp src/fn_sys.cpp src/gfx.cpp src/audio.cpp src/stbimpl.cpp)
 # scripts del juego pasados a C++: viven fuera del repo (reproducen codigo del juego). Sin ellos el motor usa el bytecode.
 set(NATIVAS ${CMAKE_SOURCE_DIR}/../work/nativo/nativas.cpp)
@@ -12,6 +13,7 @@ if(EXISTS ${NATIVAS})
     list(APPEND CORE ${NATIVAS})
     add_compile_definitions(DE_NATIVAS)
 endif()
+add_compile_options(-ffile-prefix-map=${CMAKE_SOURCE_DIR}=motor)   # sin rutas del PC en los binarios
 if(NOT VITA)
     find_package(SDL2 REQUIRED)
     find_package(OpenGL REQUIRED)
@@ -23,6 +25,7 @@ if(NOT VITA)
     add_executable(deconv tools/deconv.cpp)
     target_compile_options(deconv PRIVATE -O2 -Wall -Wno-misleading-indentation)
     target_link_libraries(deconv PRIVATE bz2)
+    target_link_options(deconv PRIVATE -static)   # se reparte suelto, sin DLL
 else()
     include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
     if(NOT DEFINED VITA_TITLEID)
@@ -43,6 +46,6 @@ else()
     vita_create_self(eboot.bin devita UNSAFE)
     set(A ${CMAKE_SOURCE_DIR}/vita/sce_sys)
     set(L livearea/contents)
-    vita_create_vpk(devita.vpk ${VITA_TITLEID} eboot.bin VERSION "00.01" NAME ${VITA_APP_NAME} FILE ${A}/icon0.png sce_sys/icon0.png FILE ${A}/pic0.png sce_sys/pic0.png FILE ${CMAKE_CURRENT_SOURCE_DIR}/vita_calientes.txt calientes.txt
+    vita_create_vpk(devita.vpk ${VITA_TITLEID} eboot.bin VERSION ${DE_VERSION} NAME ${VITA_APP_NAME} FILE ${A}/icon0.png sce_sys/icon0.png FILE ${A}/pic0.png sce_sys/pic0.png FILE ${CMAKE_CURRENT_SOURCE_DIR}/vita_calientes.txt calientes.txt
         FILE ${A}/${L}/bg.png sce_sys/${L}/bg.png FILE ${A}/${L}/startup.png sce_sys/${L}/startup.png FILE ${A}/${L}/template.xml sce_sys/${L}/template.xml)
 endif()

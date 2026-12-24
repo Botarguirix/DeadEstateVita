@@ -8,7 +8,7 @@
 
 Port nativo no oficial de Dead Estate para PS Vita, **en desarrollo**. Usa un motor propio (no es un emulador) que interpreta los datos de tu copia legal de Steam.
 
-**Sin versión publicada** · Title ID `DEST00001` · Estado: arranca y se juegan las primeras salas en una Vita real a 58-60 fps (menos en combates con muchos enemigos), con sonido (sin comprobar de oído). Jefes, tienda, guardado y el resto de pisos están sin probar. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
+**Versión 0.1.0-alpha** · Title ID `DEST00001` · Estado: arranca y se juegan las primeras salas en una Vita real. La versión publicada va a **42-49 fps** en salas normales (menos en combates grandes); una compilación personal con atajos derivados del juego, que no se publican, llega a 58-60. Hay un congelamiento visto una vez, sin causa conocida. Jefes, tienda, guardado y el resto de pisos están sin probar. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### 🤖 Proyecto 100 % "vibecoded"
 
@@ -17,6 +17,7 @@ Todo (código, herramientas, pruebas y documentación) lo escribió una IA. El u
 | Modelo de IA | Uso |
 |---|---|
 | **Claude Opus 5.6** (Anthropic), con Claude Code | Diseño, código, depuración en la Vita y documentación |
+| **Claude Sonnet 5.6** (Anthropic), con Claude Code | Preparación de la versión 0.1.0-alpha |
 
 ### ⚠️ Aviso legal
 
@@ -40,6 +41,12 @@ Get-FileHash "<ruta de Steam>\steamapps\common\Dead Estate\data.win" -Algorithm 
 ### Requisitos
 
 Vita con HENkaku o Enso, VitaShell y `libshacccg.suprx`. El port pide 444-500 MHz de CPU y 222 MHz de GPU; subir más los relojes es decisión tuya, con más calor y desgaste.
+
+### Instalar
+
+1. Descarga `devita.vpk` y `deconv.exe` de la sección Releases.
+2. En el PC: `deconv.exe "<carpeta de Dead Estate>" datos` y copia `datos` a `ux0:data/deadestate/datos/`.
+3. Instala `devita.vpk` con VitaShell.
 
 ### Compilar y probar
 
@@ -73,9 +80,11 @@ Dead Estate y sus autores · [VitaSDK](https://vitasdk.org) · [vitaGL](https://
 
 Unofficial native PS Vita port of Dead Estate, **work in progress**. It uses its own engine (not an emulator) to interpret the data from your legal Steam copy.
 
-**No release yet.** It boots and the first rooms are playable on a real Vita at 58-60 fps (lower in crowded fights), with sound enabled (not yet checked by ear). Bosses, shop, saving and the other floors are untested.
+**Version 0.1.0-alpha.** The first rooms are playable on a real Vita. The released build runs at **42-49 fps** in regular rooms (lower in big fights); a personal build with game-derived shortcuts, which are not distributed, reaches 58-60. One freeze was seen once, cause unknown. Sound is not yet checked by ear; bosses, shop, saving and other floors are untested.
 
-**100% vibecoded:** all code, tools, tests and documentation were written by an AI, **Claude Opus 5.6** (Anthropic) with Claude Code. The user directs the project and provides the console. There may be mistakes nobody has reviewed by hand.
+**Install:** download `devita.vpk` and `deconv.exe` from Releases, run `deconv.exe "<Dead Estate folder>" datos` on your PC, copy `datos` to `ux0:data/deadestate/datos/`, then install the VPK with VitaShell.
+
+**100% vibecoded:** all code, tools, tests and documentation were written by an AI, **Claude Opus 5.6** and **Claude Sonnet 5.6** (Anthropic) with Claude Code. The user directs the project and provides the console. There may be mistakes nobody has reviewed by hand.
 
 **Legal notice:** this project does NOT support, promote or facilitate piracy. You need your own legal copy. The repository contains no game code, graphics, music, text or executable; do not ask for or share game files. Dead Estate belongs to its authors. This is a non-profit fan project, not affiliated with them, Steam or Sony.
 

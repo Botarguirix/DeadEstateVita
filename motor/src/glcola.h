@@ -20,7 +20,8 @@ struct Lista { Pila ord, dat; int n = 0; };
 // Tres listas: una se anota, otra se ejecuta y la tercera guarda los datos de vertices que aun puede usar la que se ejecuta.
 static Lista gL[3]; static int gA = 0; static bool gHilo = false, gPend = false; static Lista* gToca = nullptr; static long gEsperas = 0, gOrdenes = 0;
 static vs::SysSema *gVe = nullptr, *gHecho = nullptr;
-static void corre(Lista& l) { for (auto& t : l.ord.t) for (size_t p = 0; p < t.uso;) { Cab* c = (Cab*)(t.p + p); p += c->tam; c->f(c + 1); } }
+static void (*volatile gEnCurso)(void*) = nullptr; static volatile unsigned gHechas = 0;   // para el vigilante: orden que se esta ejecutando
+static void corre(Lista& l) { for (auto& t : l.ord.t) for (size_t p = 0; p < t.uso;) { Cab* c = (Cab*)(t.p + p); p += c->tam; gEnCurso = c->f; c->f(c + 1); gHechas = gHechas + 1; } gEnCurso = nullptr; }
 static inline void espera() { if (gPend) { gHecho->wait(); gPend = false; } }
 static void envia() {
     espera(); Lista& l = gL[gA]; if (!l.n) return; gOrdenes += l.n;
@@ -39,8 +40,9 @@ static inline float* reserva(size_t n) { return (float*)gL[gA].dat.pide(n * size
 #ifdef __vita__
 extern "C" unsigned sceKernelGetProcessTimeLow(void);
 static volatile unsigned gUsHilo = 0, gUsGpu = 0, gUsEntrega = 0; static bool gMideGpu = false;   // us del hilo de OpenGL (total), esperando a la GPU y entregando
+static SceUID gHiloId = -1;
 static int hiloGL(SceSize, void*) { for (;;) { gVe->wait(); unsigned t = sceKernelGetProcessTimeLow(); corre(*gToca); gUsHilo += sceKernelGetProcessTimeLow() - t; gHecho->post(); } return 0; }
-static void arranca() { if (gHilo) return; gVe = new vs::SysSema; gHecho = new vs::SysSema; SceUID t = sceKernelCreateThread("de_gl", hiloGL, 0x10000100, 0x40000, 0, SCE_KERNEL_CPU_MASK_USER_2, nullptr); if (t < 0) return; sinc(); gHilo = true; sceKernelStartThread(t, 0, nullptr); }
+static void arranca() { if (gHilo) return; gVe = new vs::SysSema; gHecho = new vs::SysSema; SceUID t = gHiloId = sceKernelCreateThread("de_gl", hiloGL, 0x10000100, 0x40000, 0, SCE_KERNEL_CPU_MASK_USER_2, nullptr); if (t < 0) return; sinc(); gHilo = true; sceKernelStartThread(t, 0, nullptr); }
 #endif
 }   // namespace cola
 

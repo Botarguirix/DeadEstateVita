@@ -1577,6 +1577,9 @@ void endFrame() {
 #endif
 }
 #ifdef __vita__
+#ifdef __vita__
+int colaEstado(char* b, size_t n) { std::snprintf(b, n, "orden en curso %p (base %p), hechas %u, pendiente %d, anotadas %d", (void*)cola::gEnCurso, (void*)&colaEstado, cola::gHechas, (int)cola::gPend, cola::gL[cola::gA].n); return cola::gHiloId; }
+#endif
 void arrancaCola() { cola::arranca(); }
 void presenta() {
     cola::mete([] {

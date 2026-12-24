@@ -121,8 +121,21 @@ Lo que más pesa en la segunda sala (t06): texto del tutorial 5,9 ms, HUD del ju
 
 En la t01: heap 23 MB y texturas 47 MB en juego; 149 MB de memoria de vitaGL libres. Arranque hasta el primer fotograma: 6,1 s.
 
+### Versión pública (solo el motor, sin los scripts pasados a C++)
+
+Compilada desde una copia limpia del repo. Publicada como v0.1.0-alpha (preliminar); el VPK es el de las pruebas t42-t46.
+
+| Build | Fps en salas normales | Empezar la partida | Nota |
+|---|---|---|---|
+| t39 | 47-49 (42 en combate) | ~540 ms | sin errores GXM |
+| t40 | 45-49 | - | **se quedó congelada** |
+| t41 | 42-49 | - | sin errores GXM |
+
+En PC su lógica es idéntica en las 281 comparaciones y el conversor genera los mismos datos. En la consola, el hilo de OpenGL tarda ~19-22 ms por fotograma.
+
 ## Problemas conocidos
 
+- **Congelamiento sin causa conocida (versión pública, t40).** La imagen se quedó fija en una sala normal hacia el fotograma 2.400-2.650, con el registro cortado y sin aviso de bucle largo en los scripts. No se repitió en t39, t41 ni en 24 partidas de PC. No se sabe si afecta también a la versión con scripts en C++. Con un vigilante que anota dónde se para cada hilo se jugaron cinco partidas más (t42-t46) sin que volviera a pasar: una vez en ocho partidas de consola.
 - **Escenario en negro, corregido en la t33.** Con los recortes puestos, a veces solo se veía el HUD: la imagen final aplazada se perdía si se pedía mientras el HUD descansaba. En la partida de PC afectaba a 92 de 281 fotogramas comparados. Las comprobaciones no lo delataban porque daban por normales las diferencias de imagen de los recortes. No se sabe cuánto se veía en la Vita en las versiones anteriores.
 - `DE_TRAZA` (solo PC) altera la imagen del fotograma que traza: no usarla junto con `--shot`.
 - Las huellas necesitan una carpeta de partida nueva: con una ya usada salen 18 distintas.
