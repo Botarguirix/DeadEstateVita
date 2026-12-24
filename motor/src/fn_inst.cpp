@@ -61,6 +61,17 @@ static Mask maskFor(Inst* i) { Mask m; int k = G.maskOf(i); if (k < 0 || k >= (i
 static inline int suelo(double d) { int k = (int)d; return k - (d < k); }   // floor sin llamar a la biblioteca
 static inline bool hit(const Mask& m, double px, double py) { double dx = px - m.x, dy = py - m.y, u = (dx * m.c - dy * m.n) * m.ix + m.s->ox, v = (dx * m.n + dy * m.c) * m.iy + m.s->oy; int x = suelo(u), y = suelo(v); if (x < m.s->l || x > m.s->r || y < m.s->t || y > m.s->b || x < 0 || y < 0 || x >= m.s->w || y >= m.s->h) return false; return !m.bits || (m.bits[y * m.stride + (x >> 3)] & (0x80 >> (x & 7))); }
 static bool hasMask(Inst* i) { int k = G.maskOf(i); return k >= 0 && k < (int)G.sprites.size(); }
+// Distancia (en pixeles, la mayor de las dos direcciones) de cada punto de una mascara grande al pixel lleno mas cercano: una linea puede saltar esos
+// pasos sin mirar, porque ninguno puede tocar nada. Solo mascaras del archivo del juego, que no cambian. Se calcula una vez por mascara.
+static const uint8_t* lejania(const Mask& m) {
+    if (!m.bits || !m.s->ownMask.empty() || m.s->w * m.s->h < 4096 || m.c != 1 || m.n != 0 || std::fabs(m.ix) != 1 || std::fabs(m.iy) != 1) return nullptr;
+    static std::unordered_map<const uint8_t*, std::vector<uint8_t>> D; auto it = D.find(m.bits); if (it != D.end()) return it->second.data(); if (D.size() >= 12) D.clear();
+    const int w = m.s->w, h = m.s->h; auto& d = D[m.bits]; d.assign((size_t)w * h, 255); auto lleno = [&](int x, int y) { return x >= m.s->l && x <= m.s->r && y >= m.s->t && y <= m.s->b && (m.bits[y * m.stride + (x >> 3)] & (0x80 >> (x & 7))); };
+    auto mira = [&](int& v, int x, int y) { if (x >= 0 && y >= 0 && x < w && y < h) v = std::min(v, d[(size_t)y * w + x] + 1); };
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int v = 255; if (lleno(x, y)) v = 0; else { mira(v, x - 1, y); mira(v, x, y - 1); mira(v, x - 1, y - 1); mira(v, x + 1, y - 1); } d[(size_t)y * w + x] = (uint8_t)std::min(v, 255); }
+    for (int y = h - 1; y >= 0; y--) for (int x = w - 1; x >= 0; x--) { int v = d[(size_t)y * w + x]; if (v) { mira(v, x + 1, y); mira(v, x, y + 1); mira(v, x + 1, y + 1); mira(v, x - 1, y + 1); } d[(size_t)y * w + x] = (uint8_t)std::min(v, 255); }
+    return d.data();
+}
 // Mascara sin huecos dentro de su recuadro (paredes, cajas): no hace falta mirar sus bits. Solo mascaras del archivo del juego, que no cambian.
 static bool maciza(const Mask& m) {
     if (!m.bits || !m.s->ownMask.empty()) return false;
@@ -131,7 +142,10 @@ static bool shapeHit(const Shape& s, Inst* i, bool prec) {
     if (!hasMask(i)) return false; const float* b = G.bbox(i); double X0 = std::min(s.x0, s.x1), X1 = std::max(s.x0, s.x1), Y0 = std::min(s.y0, s.y1), Y1 = std::max(s.y0, s.y1);
     if (!(X0 < b[2] && X1 >= b[0] && Y0 < b[3] && Y1 >= b[1])) return false;
     Mask m = maskFor(i); bool px = !m.simple && (prec || m.s->sep == 2);
-    if (s.k == 2) { double dx = s.x1 - s.x0, dy = s.y1 - s.y0, t0 = 0, t1 = 1; double p[4] = {-dx, dx, -dy, dy}, q[4] = {s.x0 - b[0], b[2] - s.x0, s.y0 - b[1], b[3] - s.y0}; for (int k = 0; k < 4; k++) { if (p[k] == 0) { if (q[k] < 0) return false; } else { double r = q[k] / p[k]; if (p[k] < 0) t0 = std::max(t0, r); else t1 = std::min(t1, r); } } if (t0 > t1) return false; if (!px) return true; int st = (int)std::ceil(std::max(std::fabs(dx), std::fabs(dy)) * (t1 - t0)) + 1; for (int k = 0; k <= st; k++) { double t = t0 + (t1 - t0) * k / st; if (hit(m, s.x0 + dx * t, s.y0 + dy * t)) return true; } return false; }
+    if (s.k == 2) { double dx = s.x1 - s.x0, dy = s.y1 - s.y0, t0 = 0, t1 = 1; double p[4] = {-dx, dx, -dy, dy}, q[4] = {s.x0 - b[0], b[2] - s.x0, s.y0 - b[1], b[3] - s.y0}; for (int k = 0; k < 4; k++) { if (p[k] == 0) { if (q[k] < 0) return false; } else { double r = q[k] / p[k]; if (p[k] < 0) t0 = std::max(t0, r); else t1 = std::min(t1, r); } } if (t0 > t1) return false; if (!px) return true; int st = (int)std::ceil(std::max(std::fabs(dx), std::fabs(dy)) * (t1 - t0)) + 1; const uint8_t* lj = st > 16 ? lejania(m) : nullptr;
+        for (int k = 0; k <= st; k++) { double t = t0 + (t1 - t0) * k / st; const double px = s.x0 + dx * t, py = s.y0 + dy * t; if (hit(m, px, py)) return true;
+            if (lj) { const int x = suelo((px - m.x) * m.ix + m.s->ox), y = suelo((py - m.y) * m.iy + m.s->oy); if (x >= 0 && y >= 0 && x < m.s->w && y < m.s->h) { const int q = lj[(size_t)y * m.s->w + x]; if (q > 2) k += q - 2; } } }
+        return false; }
     if (s.k == 1 && !px) { double cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2; return inShape(s, std::min(std::max(cx, (double)b[0]), (double)b[2]), std::min(std::max(cy, (double)b[1]), (double)b[3])); }
     if (!px) return true;
     if (X0 == X1 && Y0 == Y1) return hit(m, X0, Y0);
@@ -231,9 +245,14 @@ FN(mp_grid_draw) { return Value(); }
 FN(mp_grid_path) {   // anchura primero con diagonales, como GameMaker
     auto* g = gMp.get(a[0]); Path* p = gPaths.get(a[1]); if (!g || !p) return Value(false); auto cx = [&](double x) { return (int)std::floor((x - g->l) / g->cw); }; auto cy = [&](double y) { return (int)std::floor((y - g->t) / g->ch); };
     int x0 = cx(N(2)), y0 = cy(N(3)), x1 = cx(N(4)), y1 = cy(N(5)); bool diag = a[6].truthy(); auto in = [&](int x, int y) { return x >= 0 && y >= 0 && x < g->w && y < g->h && !g->b[(size_t)y * g->w + x]; }; if (!in(x0, y0) || !in(x1, y1)) return Value(false);
+    // rutas ya calculadas, por casilla de salida y de llegada; se tiran si la rejilla cambia
+    static std::vector<uint8_t> foto; static int fw = 0; static std::unordered_map<uint64_t, std::vector<int>> R; if (fw != g->w || foto != g->b || R.size() > 512) { foto = g->b; fw = g->w; R.clear(); }
+    const uint64_t cl = ((uint64_t)(uint32_t)(y0 * g->w + x0) << 32 | (uint32_t)(y1 * g->w + x1)) << 1 | (diag ? 1u : 0u);
+    auto pon = [&](const std::vector<int>& r) { if (r.empty()) return Value(false); p->p.clear(); p->p.push_back({N(2), N(3)}); for (size_t k = r.size() - 1; k-- > 1;) p->p.push_back({g->l + (r[k] % g->w + 0.5) * g->cw, g->t + (r[k] / g->w + 0.5) * g->ch}); p->p.push_back({N(4), N(5)}); return Value(true); };
+    if (auto it = R.find(cl); it != R.end()) return pon(it->second);
     static std::vector<int> d, pr; d.assign(g->b.size(), INT32_MAX); pr.assign(g->b.size(), -1); typedef std::pair<int, int> P; std::priority_queue<P, std::vector<P>, std::greater<P>> q; int s = y0 * g->w + x0, e = y1 * g->w + x1; d[s] = 0; q.push({0, s}); static const int dx[] = {1, -1, 0, 0, 1, 1, -1, -1}, dy[] = {0, 0, 1, -1, 1, -1, 1, -1};
     while (!q.empty()) { auto [w, k] = q.top(); q.pop(); if (w > d[k]) continue; if (k == e) break; int x = k % g->w, y = k / g->w; for (int z = 0; z < (diag ? 8 : 4); z++) { int nx = x + dx[z], ny = y + dy[z]; if (!in(nx, ny) || (z > 3 && (!in(nx, y) || !in(x, ny)))) continue; int nw = w + (z > 3 ? 14 : 10), nk = ny * g->w + nx; if (nw < d[nk]) { d[nk] = nw; pr[nk] = k; q.push({nw, nk}); } } }
-    if (d[e] == INT32_MAX) return Value(false); p->p.clear(); std::vector<int> r; for (int k = e; k >= 0; k = pr[k]) r.push_back(k); p->p.push_back({N(2), N(3)}); for (size_t k = r.size() - 1; k-- > 1;) p->p.push_back({g->l + (r[k] % g->w + 0.5) * g->cw, g->t + (r[k] / g->w + 0.5) * g->ch}); p->p.push_back({N(4), N(5)}); return Value(true);
+    std::vector<int>& r = R[cl]; if (d[e] != INT32_MAX) for (int k = e; k >= 0; k = pr[k]) r.push_back(k); return pon(r);
 }
 
 // ---- entrada

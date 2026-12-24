@@ -198,3 +198,7 @@ bool Game::step() {
     if (frame % 300 == 0) logFlush();
     return true;
 }
+// solo pruebas de rendimiento: mete enemigos en el centro de la sala y mantiene vivo al jugador
+void pruebaCrea(const std::string& que, int n) { auto it = G.assetIdx.find(que); if (it == G.assetIdx.end()) { logf("[prueba] no existe %s\n", que.c_str()); return; } int hechos = 0; static const int z = G.nid("z");
+    for (int k = 0; k < n; k++) if (Inst* i = G.create(G.roomW / 2 + 40 * std::cos(k * 2.4), G.roomH / 2 + 20 + 20 * std::sin(k * 2.4), it->second, -1, 0, false, nullptr, true)) { if (!i->dead) { setVar(i, z, Value(0)); hechos++; } } logf("[prueba] %d %s\n", hechos, que.c_str()); }
+void pruebaVida() { static const int hp = G.nid("hp"), mx = G.nid("maximumHp"); auto it = G.assetIdx.find("player"); if (it != G.assetIdx.end()) for (int o : G.vivos(it->second)) for (Inst* i : G.byObj[o]) { Value m = getVar(i, mx); if (m.isNum()) setVar(i, hp, m); } }

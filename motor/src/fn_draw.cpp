@@ -43,6 +43,7 @@ static void put(const Fr& f, float x, float y, float l, float t, float r, float 
     float uv[8] = {u0, v0, u1, v0, u1, v1, u0, v1}; gfx::quad(f.tex, xy, uv, c, al);
 }
 static void sprDraw(const Sprite& s, double img, float x, float y, float xs, float ys, float ang, uint32_t col, float al) { Fr f; if (!frameOf(s, img, f)) return; uint32_t c[4] = {col, col, col, col}; put(f, x, y, (f.tx - s.ox) * xs, (f.ty - s.oy) * ys, (f.tx - s.ox + f.tw) * xs, (f.ty - s.oy + f.th) * ys, f.u, f.v, f.u + f.sw, f.v + f.sh, ang, c, al); }
+int sprPagina(int id, double img) { Fr f; return id >= 0 && id < (int)G.sprites.size() && G.sprites[id].alive && frameOf(G.sprites[id], img, f) ? f.tex : -1; }
 void sprDrawId(int id, double img, float x, float y, float xs, float ys, float ang, uint32_t col, float al) { if (id >= 0 && id < (int)G.sprites.size() && G.sprites[id].alive) sprDraw(G.sprites[id], img, x, y, xs, ys, ang, col, al); }
 static void sprPart(const Sprite& s, double img, float l, float t, float w, float h, float x, float y, float xs, float ys, uint32_t col, float al) { Fr f; if (!frameOf(s, img, f)) return; float L = std::max(l, f.tx), T = std::max(t, f.ty), R = std::min(l + w, f.tx + f.tw), B = std::min(t + h, f.ty + f.th); if (L >= R || T >= B) return; float qx = f.sw / f.tw, qy = f.sh / f.th; uint32_t c[4] = {col, col, col, col}; put(f, x, y, (L - l) * xs, (T - t) * ys, (R - l) * xs, (B - t) * ys, f.u + (L - f.tx) * qx, f.v + (T - f.ty) * qy, f.u + (R - f.tx) * qx, f.v + (B - f.ty) * qy, 0, c, al); }
 void drawInst(Inst* i) { if (i->sprite >= 0 && i->sprite < (int)G.sprites.size()) sprDraw(G.sprites[i->sprite], i->img, i->x, i->y, i->xs, i->ys, i->ang, i->blend, i->alpha); }
@@ -323,7 +324,9 @@ void pintaCapa(int id, float x, float y, float al, float tw, float th, float p1,
 bool hayCapa() { if (gCapaSh == -1) { static const float l[4] = {0, 0, 0, 1}; const int s = gfx::surfaceCreate(4, 4); pintaCapa(sid(s), 0, 0, 0, 4, 4, 0, 0, 0, l); gfx::surfaceFree(s); } return gCapaSh >= 0; }
 void (*gPrevio)() = nullptr;   // capas que se componen antes de abrir la escena principal
 void pintaDiferido() {
-    if (!gDif.on) return; gDif.on = false; const int u = gUser, p = gfx::shaderCurrent(); const gfx::Estado e = gfx::estado(); bool m = true; for (bool q : gMaskC) m = m && q; if (!m) gfx::colorMask(true, true, true, true);
+    if (!gDif.on) return;
+    if (gMudo && gfx::discarding()) { gfx::vacia(); gfx::setDiscard(false); static long nv = 0; if (!nv++) logf("[difer] imagen final pedida con el HUD mudo\n"); pintaDiferido(); gfx::vacia(); gfx::setDiscard(true); return; }   // con el HUD mudo se perdia: escenario en negro
+    gDif.on = false; const int u = gUser, p = gfx::shaderCurrent(); const gfx::Estado e = gfx::estado(); bool m = true; for (bool q : gMaskC) m = m && q; if (!m) gfx::colorMask(true, true, true, true);
     gfx::estado(gDif.e); gUser = gShLim; gfx::shaderSet(prog(gShLim)); surfDraw(gDif.src, 0, 0, gDif.w, gDif.h, gDif.x, gDif.y, gDif.xs, gDif.ys, 0, 0xFFFFFF, 1);
     gfx::estado(e); gUser = u; gfx::shaderSet(p); if (!m) gfx::colorMask(gMaskC[0], gMaskC[1], gMaskC[2], gMaskC[3]);
 }

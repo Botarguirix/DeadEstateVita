@@ -8,7 +8,7 @@
 
 Port nativo no oficial de Dead Estate para PS Vita, **en desarrollo**. Usa un motor propio (no es un emulador) que interpreta los datos de tu copia legal de Steam.
 
-**Sin versión publicada** · Title ID `DEST00001` · Estado: arranca y se juegan las primeras salas en una Vita real a 59-60 fps, con sonido (sin comprobar de oído). Jefes, tienda, guardado y el resto de pisos están sin probar. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
+**Sin versión publicada** · Title ID `DEST00001` · Estado: arranca y se juegan las primeras salas en una Vita real a 58-60 fps (menos en combates con muchos enemigos), con sonido (sin comprobar de oído). Jefes, tienda, guardado y el resto de pisos están sin probar. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### 🤖 Proyecto 100 % "vibecoded"
 
@@ -73,7 +73,7 @@ Dead Estate y sus autores · [VitaSDK](https://vitasdk.org) · [vitaGL](https://
 
 Unofficial native PS Vita port of Dead Estate, **work in progress**. It uses its own engine (not an emulator) to interpret the data from your legal Steam copy.
 
-**No release yet.** It boots and the first rooms are playable on a real Vita at 59-60 fps, with sound enabled (not yet checked by ear). Bosses, shop, saving and the other floors are untested.
+**No release yet.** It boots and the first rooms are playable on a real Vita at 58-60 fps (lower in crowded fights), with sound enabled (not yet checked by ear). Bosses, shop, saving and the other floors are untested.
 
 **100% vibecoded:** all code, tools, tests and documentation were written by an AI, **Claude Opus 5.6** (Anthropic) with Claude Code. The user directs the project and provides the console. There may be mistakes nobody has reviewed by hand.
 

@@ -55,6 +55,7 @@ int main(int argc, char** argv) {
 #ifdef VMSTAT
         { extern bool vmStatOn; extern void vmStatOut(int); if (f == 2700) vmStatOn = true; if (f == frames - 1) vmStatOut(f - 2700); }
 #endif
+        if (const char* q = std::getenv("DE_ENEMIGOS")) { extern void pruebaCrea(const std::string&, int); extern void pruebaVida(); if (f > 2000) pruebaVida(); if (f >= 2600 && f % 600 == 200) { std::string l = q; for (size_t a = 0; a < l.size();) { size_t b = l.find(',', a); if (b == std::string::npos) b = l.size(); pruebaCrea(l.substr(a, b - a), 2); a = b + 1; } } }
         if (const char* zn = std::getenv("DE_NATIVAS")) { extern bool gNat; extern void natOut(int); static int n0 = std::atoi(zn); if (f == n0) gNat = true; static int dn = std::getenv("DE_NATN") ? std::atoi(std::getenv("DE_NATN")) : 2000; if (f == n0 + dn) { natOut(dn); gNat = false; } }
         if (f == m0) gMst = 1; if (f == m1) muestraFin();
         SDL_Event e; G.in.wheel = 0;

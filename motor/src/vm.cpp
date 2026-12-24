@@ -221,6 +221,23 @@ static bool nadaPulsado(const Value* a, int n) {
     auto libre = [](const Value& v) { if (v.t != V_REAL) return false; int k = (int)v.r; if (k != v.r) return false; if (k >= 32769 && k <= 32784) { k -= 32769; return !G.in.gp[k] && !G.in.gpP[k] && !G.in.gpR[k]; } return k >= 6 && k < 256 && !G.in.key[k] && !G.in.keyP[k] && !G.in.keyR[k]; };
     if (a[0].t == V_ARR) { for (auto& e : a[0].a->v) if (!libre(e)) return false; return true; } return libre(a[0]);
 }
+// Lo mismo con ejes y raton: devuelve 1 si la respuesta ya se sabe (en r), 0 si hay que ejecutar el script. Las pulsaciones nuevas de los sticks
+// (tipo 1 por encima del umbral) llevan memoria dentro del script y siempre van por el camino largo.
+static bool entradaDirecta(const Value* a, int n, Value& r) {
+    if (n < 1) return false; static const int cm = G.nid("controlMode"), sl = G.nid("gamepadSlot"); static const int gm = [] { auto it = G.assetIdx.find("game"); return it == G.assetIdx.end() ? -1 : it->second; }();
+    if (n > 1 && !a[1].isNum()) return false; const int t = n > 1 ? a[1].ival() : 0; if (t < 0 || t > 2 || gm < 0 || !G.in.pad || !getVar(G.global, cm).truthy()) return false;
+    Inst* g = nullptr; for (Inst* i : G.byObj[gm]) if (!i->dead) { g = i; break; } if (!g || getVar(g, sl).num() != 0) return false;
+    auto uno = [&](const Value& v) -> int {   // 0 libre, 1 respuesta en r, -1 no se sabe
+        if (v.t != V_REAL) return -1; const int k = (int)v.r; if (k != v.r) return -1;
+        if (k >= 32769 && k <= 32784) { const int b = k - 32769; if (t == 0 ? G.in.gp[b] : t == 1 ? G.in.gpP[b] : G.in.gpR[b]) { r = Value(true); return 1; } return 0; }
+        if (k >= -135 && k <= -128) { static const int eje[8] = {1, 0, 1, 0, 3, 2, 3, 2}; const int q = -128 - k; const double e = G.in.ax[eje[q]], p = (q & 2) ? e : -e; if (t == 0) { if (p > 1e-5) { r = Value(p); return 1; } return p > 0 ? -1 : 0; } if (t == 1) return p > 0.69 ? -1 : 0; return 0; }
+        if (k >= 1 && k <= 3) return !G.in.mb[k] && !G.in.mbP[k] && !G.in.mbR[k] && !G.in.mb[0] && !G.in.mbP[0] && !G.in.mbR[0] ? 0 : -1;
+        if (k == -38 || k == -39) return G.in.wheel == 0 ? 0 : -1;
+        return k >= 6 && k < 256 && !G.in.key[k] && !G.in.keyP[k] && !G.in.keyR[k] ? 0 : -1;
+    };
+    if (a[0].t == V_ARR) { for (auto& e : a[0].a->v) { const int q = uno(e); if (q < 0) return false; if (q) return true; } r = Value(0); return true; }
+    const int q = uno(a[0]); if (q < 0) return false; if (!q) r = Value(0); return true;
+}
 static int gCadCode = -2;   // evento que compone la imagen final: ver Cadena en fn_draw.cpp
 bool gCompleto = std::getenv("DE_COMPLETO") != nullptr;
 void cadenaEntra(Obj* self); void cadenaSale();
@@ -291,7 +308,7 @@ Value execCode(int code, Obj* self, Obj* other, Value* args, int n) {
             const size_t k = m - gMed.data(); dentro = true; Value r = execCode(code, self, other, args, n); dentro = false; gMed[k].r = r; return r; }
     }
     if (gSoloGml) gSoloGml = false; else if (Nativo f = gScrNat[code]) { gMueve = false; Ctx c{self, other}; return f(c, args, n); }
-    if (code == gInCode) { static uint64_t fr = ~0ull; if (fr != G.frame) fr = G.frame; else if (nadaPulsado(args, n)) return Value(0); }
+    if (code == gInCode) { static uint64_t fr = ~0ull; if (fr != G.frame) fr = G.frame; else { if (nadaPulsado(args, n)) return Value(0); Value r; if (entradaDirecta(args, n, r)) return r; } }
     else if (gInCode == -2) { auto it = G.codeByName.find("gml_Script_input"); gInCode = it == G.codeByName.end() || std::getenv("DE_SINATAJO") ? -1 : it->second; }
     if (!gStk) { gStk = new Value[kStk]; gSp = gStk + kStk; gStkLim = gStk + 512; gLoc = new Value[kLoc]; gLp = gLoc; gLocEnd = gLoc + kLoc - 512; }
     Code& c = G.code[code]; if (!c.decoded) decode(c);

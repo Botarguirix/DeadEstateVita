@@ -2,7 +2,7 @@
 
 Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️ visto solo en PC o Vita3K · ⬜ sin empezar
 
-**Estado (23-12-2026, build t32): se juegan las primeras salas en una Vita real a 59-60 fps, combate incluido, con sonido activo y sin parones de más de 40 ms al pasar de una sala a otra.** Quedan dos: ~0,5 s al empezar la partida y ~0,35 s en la pantalla de fin. Solo se han medido las primeras salas, con partida automática.
+**Estado (23-12-2026, build t38): se juegan las primeras salas en una Vita real a 58-60 fps con los enemigos normales y sin parones de más de 50 ms al pasar de una sala a otra, salvo al entrar en la primera (~75 ms).** Con diez enemigos fuertes metidos de golpe baja a 50-57 fps, y si se acumulan más oleadas, a 28-48. Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
 
 ## Fases
 
@@ -95,6 +95,18 @@ De la t20 a la t26, misma partida automática, sin medidor de GPU (segunda sala;
 | t29 | sin medidores, como se juega | 58-60, combate incluido | 4,8-5,6 ms | 5,1-6,4 ms |
 | t32 | cambios de sala y superficies huérfanas | 59-60, combate incluido | 4,0-5,5 ms | 3,6-5,9 ms |
 
+Prueba dura (orden `creaN` e `inmortal` del guion): diez enemigos fuertes de golpe cada diez segundos en la misma sala, con el jugador inmortal y sin quitar los que siguen vivos. Es más de lo visto en las primeras salas. Fotogramas por segundo:
+
+| Build | Cambio | 1.ª oleada | 2.ª y 3.ª | De la 4.ª en adelante |
+|---|---|---|---|---|
+| t33 | mapa del piso en C++ | 44-46 | 38-43 | 28-37 |
+| t34 | pasos pequeños en C++ (charcos, sangre, choques) | 44-51 | 42-43 | 30-39 |
+| t35 | entrada, enemigos y trozos en C++; partículas agrupadas por página | 47-52 | 44-46 | 34-42 |
+| t37 | como mucho 96 partículas por sistema | 49-57 | 51-54 | 34-45 |
+| t38 | líneas de visión, dibujo común y rutas de los enemigos | 50-57 | 52-57 | 28-48 |
+
+La t36 es la t35 con el medidor encendido y no se compara. Lo que más pesaba en ella: dibujo común de los objetos 3,3 ms, enemigo fuera de la sala 2,3 ms, `pimple` 1,4 ms y HUD 1,2 ms por fotograma.
+
 Hasta la t28 se medía con el medidor de eventos encendido, que él solo gasta unos 4-5 ms por fotograma: la t29 no se puede comparar directamente con las anteriores. En la t26, la tercera sala iba a 47-57 fps; en la t29, a 60 tras un parón de 0,27 s al entrar, aunque con poca carga. Las partidas en la consola no son idénticas entre sí, así que las diferencias pequeñas no cuentan.
 
 Peor fotograma al cambiar de sala (ms; la t30 con el medidor encendido). De la t21 a la t30 las medidas tienen alguna superficie sin crear:
@@ -110,6 +122,10 @@ Lo que más pesa en la segunda sala (t06): texto del tutorial 5,9 ms, HUD del ju
 En la t01: heap 23 MB y texturas 47 MB en juego; 149 MB de memoria de vitaGL libres. Arranque hasta el primer fotograma: 6,1 s.
 
 ## Problemas conocidos
+
+- **Escenario en negro, corregido en la t33.** Con los recortes puestos, a veces solo se veía el HUD: la imagen final aplazada se perdía si se pedía mientras el HUD descansaba. En la partida de PC afectaba a 92 de 281 fotogramas comparados. Las comprobaciones no lo delataban porque daban por normales las diferencias de imagen de los recortes. No se sabe cuánto se veía en la Vita en las versiones anteriores.
+- `DE_TRAZA` (solo PC) altera la imagen del fotograma que traza: no usarla junto con `--shot`.
+- Las huellas necesitan una carpeta de partida nueva: con una ya usada salen 18 distintas.
 
 - Vita3K: el modo de pruebas `rapido` (avanzar sin dibujar) hizo caer el programa una vez con una escritura inválida y al emulador dos. En modo normal no ha pasado. La causa no está demostrada: vigilarlo en la Vita.
 - En una partida de PC de siete mil fotogramas la imagen salió vacía entre los fotogramas 5.550 y 5.675, con la lógica intacta. No se ha repetido en las cinco siguientes y no se sabe la causa.
@@ -135,6 +151,7 @@ Recortes para llegar a 60 fps (`DE_COMPLETO=1` los apaga en PC):
 - Sin las partículas del frasco de vida.
 - Capa de manchas de sangre: se recompone uno de cada cuatro fotogramas; una mancha nueva puede tardar hasta 50 ms en verse.
 - Charcos de sangre que crecen: se repintan en fotogramas alternos. El brillo del suelo sobre la sangre ya no ondula.
+- Partículas (humo, fuego, chispas): con más de 32 en un sistema nace una de cada dos, con más de 64 una de cada cuatro y nunca hay más de 96. Se pintan agrupadas por página de textura, así que cambia cuál tapa a cuál.
 - Hueco de las puertas: se rehace cada 30 fotogramas, o al momento si la puerta se mueve.
 
 ## Controles
@@ -148,7 +165,7 @@ Cruz disparar/aceptar · Círculo saltar · Cuadrado mapa · Triángulo o mitad 
 ## Próximos pasos
 
 1. Mirar en la pantalla de la consola que la imagen, el HUD y los textos se vean bien: los colores y los recortes solo se han comprobado en PC.
-2. Medir salas con más enemigos, tienda, jefes y otros pisos. Bajar los parones de empezar la partida (~0,5 s) y de la pantalla de fin (~0,35 s).
+2. Subir a 60 fps los combates cargados. Medir tienda, jefes y otros pisos. Bajar el parón de empezar la partida (~210 ms) y volver a medir el de la pantalla de fin (~0,35 s en la t32).
 3. Escuchar el sonido en la consola.
 4. Guardado, jefes y resto de pisos.
 5. Imagen de controles y resto de documentos de la guía de publicación.
