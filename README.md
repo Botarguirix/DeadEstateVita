@@ -10,7 +10,7 @@
 
 Port nativo no oficial de Dead Estate para PS Vita, **en desarrollo**. Usa un motor propio (no es un emulador) que interpreta los datos de tu copia legal de Steam.
 
-**Versión 0.1.0-alpha** · Title ID `DEST00001` · Estado: arranca y se juegan las primeras salas en una Vita real. La versión publicada va a **42-49 fps** en salas normales (menos en combates grandes); una compilación personal con atajos derivados del juego, que no se publican, llega a 58-60. Hay un congelamiento visto una vez, sin causa conocida. Jefes, tienda, guardado y el resto de pisos están sin probar. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
+**Versión 0.2.0-alpha** · Title ID `DEST00001` · Estado: arranca y se juegan las primeras salas en una Vita real. La versión publicada va a **42-49 fps** en salas normales (menos en combates grandes); una compilación personal con atajos derivados del juego, que no se publican, llega a 58-60. Hay un congelamiento visto una vez, sin causa conocida. Jefes, tienda, guardado y el resto de pisos están sin probar. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### 🤖 Proyecto 100 % "vibecoded"
 
@@ -70,7 +70,7 @@ Vita con HENkaku o Enso, VitaShell y `libshacccg.suprx`. El port pide 444-500 MH
 | R | Disparar |
 | Mitad izquierda táctil (pantalla o panel trasero) | Especial |
 | START | Pausa |
-| L + R + SELECT | Menú MODS: fuente del texto y efectos visuales (todavía no está en la 0.1.0-alpha publicada) |
+| L + R + SELECT | Menú MODS: fuente del texto y efectos visuales |
 
 ### Créditos
 
@@ -84,7 +84,7 @@ Dead Estate y sus autores · [VitaSDK](https://vitasdk.org) · [vitaGL](https://
 
 Unofficial native PS Vita port of Dead Estate, **work in progress**. It uses its own engine (not an emulator) to interpret the data from your legal Steam copy.
 
-**Version 0.1.0-alpha.** The first rooms are playable on a real Vita. The released build runs at **42-49 fps** in regular rooms (lower in big fights); a personal build with game-derived shortcuts, which are not distributed, reaches 58-60. One freeze was seen once, cause unknown. Sound is not yet checked by ear; bosses, shop, saving and other floors are untested.
+**Version 0.2.0-alpha.** The first rooms are playable on a real Vita. The released build runs at **42-49 fps** in regular rooms (lower in big fights); a personal build with game-derived shortcuts, which are not distributed, reaches 58-60. One freeze was seen once, cause unknown. Sound is not yet checked by ear; bosses, shop, saving and other floors are untested.
 
 **Install:** download `devita.vpk` and `deconv.exe` from Releases, run `deconv.exe "<Dead Estate folder>" datos` on your PC, copy `datos` to `ux0:data/deadestate/datos/`, then install the VPK with VitaShell.
 
