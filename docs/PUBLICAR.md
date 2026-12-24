@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.1.0-alpha
+# Dead Estate PSVITA v0.2.0-alpha
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,11 +12,14 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-Primera versión publicada: se arranca, se elige personaje y se juegan las primeras salas, con sonido.
+- **Menú MODS con L+R+SELECT** (SELECT solo sigue abriendo el mapa). Se cierra con ○ y guarda lo elegido.
+- **Fuente del texto:** la original, cuatro del sistema de la Vita y 15 letras libres (SIL OFL 1.1, avisos incluidos). Puedes añadir las tuyas en `ux0:data/deadestate/fuentes/`.
+- **Interruptores solo visuales:** partículas, sangre, restos en el suelo, luces, sombras y polvo. No cambian las reglas del juego. Sin luces, las salas oscuras se ven enteras.
+- Un vigilante anota en el registro dónde se paró el juego si se congela.
 
 ## Estado medido
 
-En una PS Vita real, **42-49 fps en las salas normales** y 29-40 con muchos enemigos a la vez. Empezar una partida para la imagen medio segundo. Las medidas de 58-60 fps del historial son de una compilación con atajos derivados del juego, que no se publican.
+En una PS Vita real, **42-49 fps en las salas normales** y 28-40 con muchos enemigos a la vez. Empezar una partida para la imagen medio segundo. Las medidas de 58-60 fps del historial son de una compilación con atajos derivados del juego, que no se publican.
 
 ## Problemas conocidos
 
@@ -34,5 +37,5 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `devita.vpk`: `5fb1313a18620dcf24a05829be1da933dcc04da6fb92b1f175e68493714079f1`
-- `deconv.exe`: `115e3ecca77789a1550ac4aedb3da67e3e232653345d6c0a03455b69a6eef803`
+- `devita.vpk`: `c599a2d66afc78919dbbe03567bb011e94f56a88ee28e596550f75b94a042abf`
+- `deconv.exe`: `d6abb3157e85fddfd1156b453acf27b509fc5ab547f470840d9ce1cd6318e359`

@@ -2,7 +2,7 @@
 
 Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️ visto solo en PC o Vita3K · ⬜ sin empezar
 
-**Estado (24-12-2026): publicada la [0.1.0-alpha](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.1.0-alpha) como preliminar, solo con el motor: 42-49 fps en salas normales.** La compilación personal, con scripts del juego pasados a C++ (no se publican), va a 58-60 fps con los enemigos normales y sin parones de más de 50 ms entre salas, salvo al entrar en la primera (~75 ms, t38). Con muchos enemigos acumulados baja (35,7 fps de media en la prueba de la t53). Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
+**Estado (24-12-2026): publicada la [0.2.0-alpha](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.0-alpha) como preliminar, solo con el motor: 42-49 fps en salas normales.** La compilación personal, con scripts del juego pasados a C++ (no se publican), va a 58-60 fps con los enemigos normales y sin parones de más de 50 ms entre salas, salvo al entrar en la primera (~75 ms, t38). Con muchos enemigos acumulados baja (35,7 fps de media en la prueba de la t53). Empezar la partida cuesta ~210 ms. Solo se han medido las primeras salas, con partida automática.
 
 ## Fases
 
@@ -43,8 +43,8 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | Sonido en la Vita | 🟡 | Suena según el registro de la t09 (31-42 voces, 1 corte); falta que alguien lo escuche. 58 WAV grandes pasados a OGG: de 357 a 185 MB. Falta copiar 1 de 544 archivos |
 | Jefes, tienda, pisos 2 en adelante, Assignment Anya, guardar y cargar | ⬜ | Sin probar en ninguna plataforma |
 | Vídeos y secuencias | ⬜ | Ahora se omiten y el juego sigue |
-| Menú MODS (L+R+SELECT) | ✅ | Fuente del texto (la original, cuatro del sistema de la Vita y 15 libres, más las `.ttf` de `ux0:data/deadestate/fuentes/`) e interruptores solo visuales: partículas, sangre, restos, luces, sombras y polvo. Visto en la Vita: el menú, Press Start 2P en partida y todo apagado a 60 fps (partida ligera). Todo apagado, la lógica es igual en las 281 huellas; sin tocar nada, el juego sale idéntico. Las del sistema: vistas la de remates en el menú y la negrita en partida. No está en la versión publicada |
-| Paquete para otras personas (convertidor + VPK) | ✅ | Publicado como v0.1.0-alpha: VPK solo con el motor, probado en la Vita, y `deconv.exe`, probado solo en este PC. Nadie ajeno ha seguido la instalación |
+| Menú MODS (L+R+SELECT) | ✅ | Fuente del texto (la original, cuatro del sistema de la Vita y 15 libres, más las `.ttf` de `ux0:data/deadestate/fuentes/`) e interruptores solo visuales: partículas, sangre, restos, luces, sombras y polvo. Visto en la Vita: el menú, Press Start 2P en partida y todo apagado a 60 fps (partida ligera). Todo apagado, la lógica es igual en las 281 huellas; sin tocar nada, el juego sale idéntico. Las del sistema: vistas la de remates en el menú y la negrita en partida. Publicado en la 0.2.0-alpha |
+| Paquete para otras personas (convertidor + VPK) | ✅ | Publicado como v0.2.0-alpha: VPK solo con el motor, probado en la Vita, y `deconv.exe`, probado solo en este PC. Nadie ajeno ha seguido la instalación |
 | Imagen de controles (`docs/controls.png`) | 🖥️ | Sale de `tools/make_controls.py`, con el mapeo del código y los botones por defecto del juego. Los controles no se han probado uno a uno a mano |
 
 ## Medidas en la Vita
@@ -106,7 +106,7 @@ Prueba dura (orden `creaN` e `inmortal` del guion): diez enemigos fuertes de gol
 | t37 | como mucho 96 partículas por sistema | 49-57 | 51-54 | 34-45 |
 | t38 | líneas de visión, dibujo común y rutas de los enemigos | 50-57 | 52-57 | 28-48 |
 
-**t53, tope de restos** (recorte): como mucho 48 trozos quietos en el suelo; los demás se borran. En la partida de muchos enemigos, de 32,8 a 35,7 fps de media (t50 frente a t53, una partida cada una). En PC, sin contar los restos, la lógica es idéntica en las 281 comparaciones; con los recortes desactivados, todo es idéntico. No está en la versión publicada.
+**t53, tope de restos** (recorte): como mucho 48 trozos quietos en el suelo; los demás se borran. En la partida de muchos enemigos, de 32,8 a 35,7 fps de media (t50 frente a t53, una partida cada una). En PC, sin contar los restos, la lógica es idéntica en las 281 comparaciones; con los recortes desactivados, todo es idéntico. Publicado en la 0.2.0-alpha.
 
 Perfil de la t50 con muchos enemigos, en ms por fotograma: dibujo común de los objetos 3,9 · `pimple` 1,3 (solo 2-3 a la vez) · HUD 1,2 · restos 1,2 · fin de paso de enemigo 1,0 · textos flotantes 1,0.
 
@@ -129,6 +129,8 @@ En la t01: heap 23 MB y texturas 47 MB en juego; 149 MB de memoria de vitaGL lib
 ### Versión pública (solo el motor, sin los scripts pasados a C++)
 
 Compilada desde una copia limpia del repo. Publicada como v0.1.0-alpha (preliminar); el VPK es el de las pruebas t42-t46.
+
+**v0.2.0-alpha** (menú MODS), también desde una copia limpia: en PC, lógica idéntica en 281 comparaciones; en la Vita (t67-t69), sin errores de GPU ni congelamientos, 42-49 fps en salas normales y 32-39 de media en el combate grande.
 
 | Build | Fps en salas normales | Empezar la partida | Nota |
 |---|---|---|---|
