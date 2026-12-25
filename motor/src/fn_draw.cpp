@@ -292,7 +292,13 @@ FN(font_add_sprite_ext) { Font f; f.name = "_sprite_" + std::to_string(G.fonts.s
 // Muchos objetos del juego no liberan sus superficies al desaparecer. En PC solo gastan memoria; en la Vita no caben mas de 48 a la vez. Al cambiar
 // de sala se liberan las de objetos que ya no existen, salvo que otro objeto vivo o una global las guarde.
 static std::unordered_map<int, int> gDueno;   // superficie -> id del objeto que la creo
-FN(surface_create) { const int h = gfx::surfaceCreate(std::max(1, I(0)), std::max(1, I(1))); if (h <= -1000 && c.self && c.self->kind == O_INST) gDueno[h] = ((Inst*)c.self)->id; return Value(sid(h)); }
+// Recorte: el fondo animado del jefe Leviathan usa dos superficies de 960x960 y las desenfoca enteras: 6 fps en la Vita.
+// Aqui se dibujan a media resolucion y sin desenfoque. DE_COMPLETO=1 lo deja como el original.
+static bool fondoCaro(Ctx& c) {
+    extern bool gCompleto; static int obj = -2; if (obj == -2) { auto z = G.assetIdx.find("oLeviathanBackground"); obj = z != G.assetIdx.end() ? z->second : -1; }
+    return !gCompleto && obj >= 0 && c.self && c.self->kind == O_INST && ((Inst*)c.self)->object == obj;
+}
+FN(surface_create) { const int antes = gfx::gSurfDiv; if (I(0) >= 900 && fondoCaro(c)) gfx::gSurfDiv = 2; const int h = gfx::surfaceCreate(std::max(1, I(0)), std::max(1, I(1))); gfx::gSurfDiv = antes; if (h <= -1000 && c.self && c.self->kind == O_INST) gDueno[h] = ((Inst*)c.self)->id; return Value(sid(h)); }
 int limpiaSup() {
     std::vector<int> v; for (auto it = gDueno.begin(); it != gDueno.end();) { if (!gfx::surfaceExists(it->first)) { it = gDueno.erase(it); continue; } if (!G.byId.count(it->second) && it->first != sh(Value(G.appSurf))) v.push_back(it->first); ++it; }
     for (auto& s : G.saved) for (Inst* i : s.second.insts) for (size_t k = 0; k < v.size();) if (gDueno[v[k]] == i->id) v.erase(v.begin() + k); else k++;
@@ -431,7 +437,7 @@ static int prog(int k) {
 }
 void warmShaders() { for (int k = 0; k < (int)G.shaderNames.size(); k++) if (G.shaderNames[k].find("yuv") == std::string::npos && G.shaderNames[k].find("YUV") == std::string::npos) prog(k); }   // los de video no compilan y los videos se omiten
 std::unordered_map<int, bool> gShOff;   // pruebas: shaders desactivados (guion)
-FN(shader_set) { static const char* sinSh = std::getenv("DE_SINSH"); if (sinSh && I(0) >= 0 && I(0) < (int)G.shaderNames.size() && G.shaderNames[I(0)] == sinSh) return Value(); if (!gShOff.empty() && gShOff.count(I(0))) return Value(); int p = prog(I(0)); if (p >= 0) { gUser = I(0); gfx::shaderSet(p); } return Value(); }
+FN(shader_set) { static const char* sinSh = std::getenv("DE_SINSH"); if (sinSh && I(0) >= 0 && I(0) < (int)G.shaderNames.size() && G.shaderNames[I(0)] == sinSh) return Value(); if (!gShOff.empty() && gShOff.count(I(0))) return Value(); const std::string* nom = I(0) >= 0 && I(0) < (int)G.shaderNames.size() ? &G.shaderNames[I(0)] : nullptr; if (nom && *nom == "shGaussianBlur" && fondoCaro(c)) return Value(); int p = prog(I(0)); if (p >= 0) { gUser = I(0); gfx::shaderSet(p); if (nom && *nom == "shWave") gfx::gProgOnda = p; } return Value(); }
 FN(shader_reset) { gUser = -1; gfx::shaderSet(-1); return Value(); }
 FN(shader_current) { return Value(gUser); }
 FN(shaders_are_supported) { return Value(true); }
@@ -484,6 +490,8 @@ void Game::draw() {
             // no se ve nada, asi que se salta (misma imagen; evita un cambio de superficie, redibujar los objetos y una pasada a pantalla completa).
             { static int intro = -2; if (intro == -2) { intro = -1; auto z = G.assetIdx.find("bossIntroEffect"); if (z != G.assetIdx.end()) intro = z->second; }
               if (i->object == intro) { static const int rc = nid("cutOutCircleRadius"); if (getVar(i, rc).num() >= 1200) continue; } }
+            { static int fondo = -2; if (fondo == -2) { auto z = G.assetIdx.find("oLeviathanBackground"); fondo = z != G.assetIdx.end() ? z->second : -1; }   // con opacidad 0 no se ve y calculaba dos superficies de 960x960
+              if (i->object == fondo) { static const int al = nid("alphaLerp"); if (getVar(i, al).num() < 1.0 / 255) continue; } }
             if (mods::oculto(i->object)) { if (mods::sinSangre()) { static const int ba = nid("bloodArray"), sa = nid("storeArray"); for (int v : {ba, sa}) { Value A = getVar(i, v); if (A.isArr()) A.a->v.clear(); } } continue; } if (eventCode(i->object, 8, 0) >= 0) runEvent(i, 8, 0); else drawInst(i); } }
     drawPartSystems(last, -1e18); for (auto& q : it) if (q.kind == 3) Value::drop(V_OBJ, (Inst*)q.p); it.clear();
     while (gfx::surfaceTarget()) gfx::surfaceResetTarget();

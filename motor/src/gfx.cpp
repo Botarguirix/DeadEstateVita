@@ -1115,7 +1115,10 @@ static bool selfDrawNoop(const float xy[8], const float uv[8], const uint32_t c[
     static int nl = 0; if (nl++ < 3) gfxLog("[gfx] dibujo de la superficie %d sobre si misma sin efecto: omitido%c", gTarget, 10);
     return true;
 }
+int gProgOnda = -1;   // shWave multiplica por el color del vertice, como el shader por defecto
 void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4], float alpha) {
+    // Opacidad cero con mezcla normal: no cambia ningun pixel, pero la GPU calcularia la capa entera
+    if (alpha < 0.5f / 255 && (gProg < 0 || gProg == gProgOnda) && (gWantEq == 2 || (gWantEq == 0 && gWantSrc == GL_SRC_ALPHA && gWantDst == GL_ONE_MINUS_SRC_ALPHA))) return;
     static bool dentro = false; static float trozo[4];
     if (tex <= -1000 && tex != gTarget && !dentro) if (Tex* q = find(tex)) if (q->zona) {
         float R[12][4]; const int n = zonaTrozos(*q, xy0, uvPix, c, R, 12);

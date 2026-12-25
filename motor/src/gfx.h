@@ -46,6 +46,8 @@ extern long gRecortes; extern bool gSinZona, gZonaGeo; void shaderAlfaSimple(int
 extern int gFbosMax;
 int destinos(); int cambiosDestino();   // destinos de dibujo creados, y veces que una superficie se lo ha quitado a otra
 int limpiezas();   // veces que surfaceCreate ha tenido que vaciar los destinos jubilados
+extern int gSurfDiv;
+extern int gProgOnda;
 void finishGpu();   // flush + glFinish (diagnostico save/gpudebug)
 extern bool gNoSelfCopy;   // diagnostico: save/sincopia
 extern bool gGfxCheck;   // diagnostico: save/gfxcheck
