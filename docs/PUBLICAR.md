@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.2.3-alpha
+# Dead Estate PSVITA v0.2.4-alpha
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,36 +12,29 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- Vídeos: se ven si los conviertes tú con `tools/videos.py` (opcional, unos 51 MB). Sin ellos se omiten, como antes. El sonido de los vídeos no se ha comprobado.
-- Corregido un cuelgue en la galería al mover el stick derecho.
-- **Corregido un cierre en plena partida** (la imagen se quedaba fija): la GPU acababa de pintar en memoria que ya se había soltado.
-- Corregido un fallo de memoria en el sonido.
-- La galería ya no agota los destinos de dibujo de la consola al cargar los cuadros.
-- Corregidas las colisiones de unos 200 sprites, que usaban una forma deformada, y las variables iniciales de algunos objetos.
-- Los avisos en pantalla muestran los botones de la Vita en vez de los de Xbox.
-- El juego acumula mucha menos memoria en cada piso (medido en PC).
-- Menos parones: los shaders se preparan al arrancar (la primera vez tarda unos segundos más).
+- **Corregidos los dibujos pequeños que podían faltar en salas cargadas** (visto en el piso 4). El juego deja imágenes auxiliares sin liberar y se llegaba al límite de destinos de dibujo de la consola; ahora solo ocupan sitio las usadas hace poco.
+
+Si ya tienes la 0.2.3, basta con instalar el VPK encima: los datos convertidos valen igual. Si vienes de una versión anterior, mira también las [notas de la 0.2.3](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.3-alpha).
 
 ## Estado medido
 
-Vita a 444 MHz (GPU a 222), 25-12-2026, con este mismo `devita.vpk`. Dos recorridos automáticos de 9.000 fotogramas, con jugador inmortal y saltando de sala en sala, terminaron sin cierres:
+Vita a 444 MHz (GPU a 222), 25-12-2026, con este mismo `devita.vpk`. Un recorrido automático de 9.000 fotogramas, con jugador inmortal y saltando de sala en sala, terminó sin cierres ni errores gráficos (la galería se midió con el mismo código, antes de cambiar el número de versión):
 
 | Zona | fps |
 |---|---|
 | Menús y selección de personaje | 54-60 |
 | Piso 1 y tienda | 47-53 |
-| Jefe del piso 1 | 36-49 |
-| Piso 2 | 39-43 |
-| Jefe del piso 2 | 33-40 |
-| Piso 4 | 37-40 |
-| Galería | 59 |
+| Jefe del piso 1 | 37-48 |
+| Piso 2 | 40-43 |
+| Jefe del piso 2 | 34-40 |
+| Piso 4 | 36-40 |
+| Galería | 58 |
 
 Hay parones de hasta 0,5 s al generar un piso y de unos 0,1 s al cambiar de sala.
 
 ## Problemas conocidos
 
-- **Si el juego se cierra o se congela**, adjunta `ux0:data/deadestate/save/dead.log` en un aviso. El cierre conocido está corregido, pero solo se ha comprobado con dos recorridos.
-- En salas muy cargadas puede faltar algún dibujo pequeño durante un instante (visto en el piso 4).
+- **Si el juego se cierra o se congela**, adjunta `ux0:data/deadestate/save/dead.log` en un aviso. El cierre conocido se corrigió en la 0.2.3 y no ha vuelto a salir, pero solo se ha comprobado con recorridos automáticos.
 - Nadie ha jugado una partida entera a mano. Sin probar en la Vita: guardar y continuar, el piso 3 y los siguientes al 4, y Assignment Anya (en PC arranca y se juega el principio).
 - El sonido no se ha comprobado de oído.
 
@@ -56,5 +49,5 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `devita.vpk`: `4b0cc765cba3f4662c1e3461a1bac1a8357e33266b6a0bff5e64a52395a70bd3`
-- `deconv.exe`: `8b3ea74552de1ba455965b8d0e4ce4d08a1c144e9f705f615a14c7c660754160`
+- `devita.vpk`: `88c49ff637db6a06d61c9726e420c3a96b1afdec18eaa6ebf9827a94e6a1514e`
+- `deconv.exe`: `6c2f36c6b061362de68fc2fac8feaccbc7513f5629beff858ba1e20b65c314e1`
