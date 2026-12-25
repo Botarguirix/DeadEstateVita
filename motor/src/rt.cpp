@@ -215,4 +215,9 @@ bool Game::step() {
 // solo pruebas de rendimiento: mete enemigos en el centro de la sala y mantiene vivo al jugador
 void pruebaCrea(const std::string& que, int n) { auto it = G.assetIdx.find(que); if (it == G.assetIdx.end()) { logf("[prueba] no existe %s\n", que.c_str()); return; } int hechos = 0; static const int z = G.nid("z");
     for (int k = 0; k < n; k++) if (Inst* i = G.create(G.roomW / 2 + 40 * std::cos(k * 2.4), G.roomH / 2 + 20 + 20 * std::sin(k * 2.4), it->second, -1, 0, false, nullptr, true)) { if (!i->dead) { setVar(i, z, Value(0)); hechos++; } } logf("[prueba] %d %s\n", hechos, que.c_str()); }
+void pruebaPon(const std::string& t) {   // guion "pon FRAME objeto:variable:numero": la variable en todas las instancias vivas; con ? en vez del numero, solo la escribe en el registro (lanzar a los jefes finales, que esperan al jugador)
+    const size_t a = t.find(':'), b = t.rfind(':'); auto it = a == b ? G.assetIdx.end() : G.assetIdx.find(t.substr(0, a)); int n = 0;
+    if (it != G.assetIdx.end()) for (int o : G.vivos(it->second)) for (Inst* i : G.byObj[o]) if (!i->dead) { const int v = G.nid(t.substr(a + 1, b - a - 1)); n++; if (t[b + 1] == '?') logf("[prueba] %s = %s\n", t.substr(0, b).c_str(), getVar(i, v).str().c_str()); else setVar(i, v, Value(std::atof(t.c_str() + b + 1))); }
+    logf("[prueba] %s: %d instancias\n", t.c_str(), n);
+}
 void pruebaVida() { static const int hp = G.nid("hp"), mx = G.nid("maximumHp"); auto it = G.assetIdx.find("player"); if (it != G.assetIdx.end()) for (int o : G.vivos(it->second)) for (Inst* i : G.byObj[o]) { Value m = getVar(i, mx); if (m.isNum()) setVar(i, hp, m); } }

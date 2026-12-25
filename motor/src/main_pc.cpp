@@ -45,12 +45,12 @@ int main(int argc, char** argv) {
     #ifdef _WIN32
     SetUnhandledExceptionFilter(caida); CreateThread(nullptr, 0, vigila, nullptr, 0, nullptr);
 #endif
-    G.cfg.data = argv[1]; G.cfg.save = argv[2]; MK(argv[2]); int frames = -1, hashN = 0, dump = -1, bot = -1; std::string ver; std::vector<std::array<int, 3>> ejes; bool turbo = false, prof = false; struct Ev { int f, tipo, k; bool on; }; std::vector<Ev> evs; std::vector<std::pair<int, std::string>> shots, gos;
+    G.cfg.data = argv[1]; G.cfg.save = argv[2]; MK(argv[2]); int frames = -1, hashN = 0, dump = -1, bot = -1; std::string ver; std::vector<std::array<int, 3>> ejes; bool turbo = false, prof = false; struct Ev { int f, tipo, k; bool on; }; std::vector<Ev> evs; std::vector<std::pair<int, std::string>> shots, gos, pons;
     for (int i = 3; i < argc; i++) { std::string o = argv[i]; auto nx = [&] { return i + 1 < argc ? argv[++i] : (char*)"0"; };
         if (o == "--frames") frames = std::atoi(nx()); else if (o == "--turbo") turbo = true; else if (o == "--prof") prof = gProf = true; else if (o == "--verbose") G.cfg.verbose = true; else if (o == "--det") G.cfg.seed = std::atoi(nx()); else if (o == "--hash") hashN = std::atoi(nx());
         else if (o == "--shot") { int f = std::atoi(nx()); shots.push_back({f, nx()}); } else if (o == "--goto") { int f = std::atoi(nx()); gos.push_back({f, nx()}); }
         else if (o == "--key") { int f = std::atoi(nx()), k = std::atoi(nx()); evs.push_back({f, 0, k, true}); evs.push_back({f + 6, 0, k, false}); } else if (o == "--hold" || o == "--pad") { int f = std::atoi(nx()), k = std::atoi(nx()), d = std::atoi(nx()); int t = o == "--pad"; evs.push_back({f, t, k, true}); evs.push_back({f + d, t, k, false}); if (t) G.in.pad = true; }
-        else if (o == "--eje") { int f = std::atoi(nx()), k = std::atoi(nx()), v = std::atoi(nx()), d = std::atoi(nx()); ejes.push_back({f, k, v}); ejes.push_back({f + d, k, 0}); G.in.pad = true; } else if (o == "--bot") { bot = std::atoi(nx()); G.in.pad = true; } else if (o == "--dump") dump = std::atoi(nx()); else if (o == "--ver") { ver = nx(); } else if (o == "--mando") G.in.pad = true; }
+        else if (o == "--eje") { int f = std::atoi(nx()), k = std::atoi(nx()), v = std::atoi(nx()), d = std::atoi(nx()); ejes.push_back({f, k, v}); ejes.push_back({f + d, k, 0}); G.in.pad = true; } else if (o == "--bot") { bot = std::atoi(nx()); G.in.pad = true; } else if (o == "--dump") dump = std::atoi(nx()); else if (o == "--ver") { ver = nx(); } else if (o == "--mando") G.in.pad = true; else if (o == "--pon") { int f = std::atoi(nx()); pons.push_back({f, nx()}); } }
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER)) { std::printf("SDL: %s\n", SDL_GetError()); return 1; }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1); SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     gfx::gSinCulling = std::getenv("DE_SINCULLING") != nullptr; gfx::gSinZona = std::getenv("DE_SINZONA") != nullptr; gfx::gZonaGeo = std::getenv("DE_ZONAGEO") != nullptr;
@@ -78,6 +78,7 @@ int main(int argc, char** argv) {
         for (auto& v : ejes) if (v[0] == f) G.in.ax[v[1] & 3] = v[2] / 100.f;
         if (bot >= 0 && f >= bot) botStep(f, gp);
         for (int k = 0; k < 256; k++) { G.in.keyP[k] = cur[k] && !G.in.key[k]; G.in.keyR[k] = !cur[k] && G.in.key[k]; G.in.key[k] = cur[k]; } bool gm[16]; for (int k = 0; k < 16; k++) gm[k] = gp[k]; menu = mods::entrada(gm); for (int k = 0; k < 16; k++) { G.in.gpP[k] = gm[k] && !G.in.gp[k]; G.in.gpR[k] = !gm[k] && G.in.gp[k]; G.in.gp[k] = gm[k]; } for (int k = 1; k < 4; k++) { G.in.mbP[k] = mb[k] && !G.in.mb[k]; G.in.mbR[k] = !mb[k] && G.in.mb[k]; G.in.mb[k] = mb[k]; }
+        for (auto& g : pons) if (g.first == f) { extern void pruebaPon(const std::string&); pruebaPon(g.second); }
         for (auto& g : gos) if (g.first == f) { auto it = G.assetIdx.find(g.second); if (it != G.assetIdx.end()) G.gotoRoom(it->second); else logf("[pc] sala %s no existe\n", g.second.c_str()); }
         #ifdef _WIN32
         gLatidoPc = f;

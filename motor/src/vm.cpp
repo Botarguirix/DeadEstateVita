@@ -1,6 +1,7 @@
 // VM: cada bloque de bytecode se traduce una vez a instrucciones de tamano fijo (saltos, constantes y ambitos ya resueltos) y se interpreta.
 #include "rt.h"
 #include <cstddef>
+#include <set>
 #include <cstdio>
 
 enum Op : uint8_t { NOP, PUSHN, PUSHB, PUSHI64, PUSHS, PUSHU, LDLOC, STLOC, LDARG, STARG, LDSELF, STSELF, LDGLOB, STGLOB, LDV, STV, STVI, LDSTK, STSTK, STSTKI, LDARR, LDARRW, STARR, STARRI,
@@ -211,7 +212,7 @@ void natOut(int fr) {
         for (size_t k = 0; k < v.size() && k < 32; k++) { const char* nm = "?"; if (!nat) nm = ((Code*)v[k]->k)->name; else for (auto& f : G.funcs) if ((const void*)f.fn == v[k]->k) { nm = f.name.c_str(); break; } logf("[nativas] %7.3f ms %7.1f veces %6.2f us  %s\n", v[k]->us / 1000.0 / fr, (double)v[k]->n / fr, (double)v[k]->us / v[k]->n, nm); } }
     for (auto& b : gBolsas) b.us = b.n = 0; }
 static uint32_t gVueltas = 0; double gPasoT = 0;   // vigilante de bucles sin fin
-static void vigila() { static int av = 0; if (gPasoT > 0 && nowMs() - gPasoT > 4000 && av++ < 3) { logf("[vm] bucle largo: %s\n", vmStack().c_str()); extern void logFlush(); logFlush(); gPasoT = nowMs(); } }
+static void vigila(Obj* o) { static int av = 0; if (gPasoT > 0 && nowMs() - gPasoT > 4000 && av++ < 3) { logf("[vm] bucle largo: %s\n", vmStack().c_str()); if (o && o->kind == O_INST) { Inst* i = (Inst*)o; Value z = getVar(i, G.nid("z")); logf("[vm] bucle largo: %s x %.2f y %.2f z %.2f\n", G.objs[i->object].name.c_str(), (double)i->x, (double)i->y, z.isNum() ? z.num() : -9999.0); } extern void logFlush(); logFlush(); gPasoT = nowMs(); } }
 // Atajo: input(botones, tipo) se llama unas 30 veces por fotograma y casi siempre por botones que nadie toca (1,6 ms en la Vita). Si ninguno esta
 // pulsado ni acaba de cambiar, el script siempre termina devolviendo 0. La primera llamada de cada fotograma se ejecuta entera (actualiza el
 // seguimiento de los sticks) y tambien las que preguntan por ejes, raton o rueda. DE_SINATAJO=1 lo apaga en PC.
@@ -355,7 +356,19 @@ void vmStatOut(int fr) {
     for (auto& p : gVsF) { std::string q = "?"; for (auto& f : G.funcs) if ((void*)f.fn == p.first) { q = f.name; break; } v.push_back({p.second, q}); } out("funciones", 45); for (auto& p : gVsC) v.push_back({p.second, p.first->name}); out("codigos", 45); }
 #endif
 static constexpr uint8_t kRel[] = {CLT, CLE, CGT, CGE, CEQ, CNE};
+// Fallo del juego (o algo que no imitamos): enemy_Step_2 empuja al enemigo 8 pixeles hacia el centro de la sala mientras toque un muro, y la cabeza de
+// Diavola es tan grande que siempre toca: iba y venia entre dos puntos y el juego se quedaba colgado. El bucle solo depende de la posicion, asi que
+// si vuelve a una ya vista no puede acabar: entonces se sale y el enemigo se queda donde estaba. Si el bucle acaba solo, no cambia nada.
+struct SinFin { Inst* i; float x0, y0, x, y; double z; unsigned n = 0, tope = 2; };
+static bool sinFin(SinFin& f) {
+    static const int zi = G.nid("z"); const Value v = getVar(f.i, zi); const double z = v.isNum() ? v.num() : 0;
+    if (f.n && f.i->x == f.x && f.i->y == f.y && z == f.z) { f.i->x = f.x0; f.i->y = f.y0; f.i->bbOk = false; static std::set<int> ya; if (ya.insert(f.i->object).second) logf("[vm] %s: empujon sin fin contra un muro, se queda en %.0f,%.0f\n", G.objs[f.i->object].name.c_str(), f.x0, f.y0); return true; }
+    if (++f.n == f.tope || f.n == 1) { f.x = f.i->x; f.y = f.i->y; f.z = z; if (f.n > 1) f.tope *= 2; }
+    return false;
+}
 static Value exec(Code& c, Ctx x, Value* args, int argc) {
+    static const Code* const enem2 = [] { auto it = G.codeByName.find("gml_Object_enemy_Step_2"); return it == G.codeByName.end() ? nullptr : &G.code[it->second]; }();
+    SinFin fin; fin.i = &c == enem2 && x.self && x.self->kind == O_INST ? (Inst*)x.self : nullptr; if (fin.i) { fin.x0 = fin.i->x; fin.y0 = fin.i->y; }
     Value* const L = gLp; Value* const A = L + c.nloc; Value* const sp0 = gSp; gLp = A + c.narg; const size_t w0 = gWith.size();
     for (int k = 0; k < c.nloc; k++) L[k] = Value::undef();
     if (gMueve) { gMueve = false; for (int k = 0; k < c.narg; k++) { if (k < argc) A[k] = std::move(args[k]); else A[k] = Value::undef(); } }
@@ -442,7 +455,7 @@ static Value exec(Code& c, Ctx x, Value* args, int argc) {
         case TOBOOL: L_TOBOOL: if (sp->t != V_BOOL) *sp = Value(sp->truthy()); VA;
         case CEQ: L_CEQ: case CNE: L_CNE: case CLT: L_CLT: case CLE: L_CLE: case CGT: L_CGT: case CGE: L_CGE: { bool r = rel(ii->op, sp[1], sp[0]); *sp++ = Value(); *sp = Value(r); } VA;
         case JNLT: L_JNLT: case JNLE: L_JNLE: case JNGT: L_JNGT: case JNGE: L_JNGE: case JNEQ: L_JNEQ: case JNNE: L_JNNE: { bool r = rel(kRel[ii->op - JNLT], sp[1], sp[0]); if (sp[0].t >= V_STR) *sp = Value(); if (sp[1].t >= V_STR) sp[1] = Value(); sp += 2; if (!r) ip = I + ii->a; else ip++; } VA;
-        case JMP: L_JMP: if (I + ii->a < ip && !(++gVueltas & 0xFFFFF)) vigila(); ip = I + ii->a; VA;
+        case JMP: L_JMP: if (I + ii->a < ip && !(++gVueltas & 0xFFFFF)) vigila(x.self); if (fin.i && I + ii->a < ip && sinFin(fin)) VA; ip = I + ii->a; VA;
         case JT: L_JT: { bool b = sp->truthy(); if (sp->t >= V_STR) *sp = Value(); sp++; if (b) ip = I + ii->a; } VA;
         case JF: L_JF: { bool b = sp->truthy(); if (sp->t >= V_STR) *sp = Value(); sp++; if (!b) ip = I + ii->a; } VA;
         case DUPN: L_DUPN: for (int k = 0; k < ii->n; k++) { --sp; *sp = sp[ii->n]; } VA;

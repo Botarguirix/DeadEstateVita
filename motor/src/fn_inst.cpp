@@ -167,7 +167,8 @@ FN(collision_circle_list) { double r = N(2); return colList(c, norm(1, N(0) - r,
 FN(position_meeting) { return Value(colOne(c, Shape{0, N(0), N(1), N(0), N(1)}, a[2], true, false).num() != -4); }
 FN(instance_position) { return colOne(c, Shape{0, N(0), N(1), N(0), N(1)}, a[2], true, false); }
 static double boxDist(const float* b, double x0, double y0, double x1, double y1) { double dx = std::max({0.0, b[0] - x1, x0 - (b[2] - 1)}), dy = std::max({0.0, b[1] - y1, y0 - (b[3] - 1)}); return std::hypot(dx, dy); }
-FN(distance_to_object) { Inst* s = self(c); if (!s) return Value(1e6); const float* q = G.bbox(s); double m = 1e9; bool any = false; each(a[0], c, [&](Inst* i) { if (i != s) { any = true; m = std::min(m, boxDist(G.bbox(i), q[0], q[1], q[2] - 1, q[3] - 1)); } return false; }); return Value(any ? m : -1); }
+// como el original: parte de 1000000, no cuenta a la propia instancia y nunca da -1 (Diavola busca sitio a sus estrellas mientras sea < 96: con -1 no acababa)
+FN(distance_to_object) { Inst* s = self(c); double m = 1e6; if (!s) return Value(m); const float* q = G.bbox(s); each(a[0], c, [&](Inst* i) { if (i != s) m = std::min(m, boxDist(G.bbox(i), q[0], q[1], q[2] - 1, q[3] - 1)); return false; }); return Value(m); }
 FN(distance_to_point) { Inst* s = self(c); return Value(s ? boxDist(G.bbox(s), N(0), N(1), N(0), N(1)) : 0); }
 
 // ---- capas
