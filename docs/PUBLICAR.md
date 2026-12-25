@@ -1,6 +1,6 @@
 # Dead Estate PSVITA v0.2.3-alpha
 
-> BORRADOR: el juego se congeló en el jefe del piso 1 en la prueba de la Vita (24-12), sin resolver. Además faltan las medidas en la Vita y los SHA-256 (marcados PENDIENTE). No publicar así.
+> BORRADOR: el juego se cierra en partida en la Vita (24 y 25-12); hay arreglo, sin probar en la consola. Además faltan las medidas en la Vita y los SHA-256 (marcados PENDIENTE). No publicar así.
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -16,7 +16,8 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 - Vídeos: se ven si los conviertes tú con `tools/videos.py` (opcional, unos 51 MB). Sin ellos se omiten, como antes. El sonido de los vídeos no se ha comprobado.
 - Corregido un cuelgue en la galería al mover el stick derecho.
-- Corregido un fallo de memoria en el sonido que podía cerrar o congelar el juego.
+- Corregido un cierre en plena partida: la GPU acababa de pintar en memoria que ya se había soltado.
+- Corregido un fallo de memoria en el sonido.
 - La galería ya no agota los destinos de dibujo de la consola al cargar los cuadros.
 - Corregidas las colisiones de unos 200 sprites, que usaban una forma deformada, y las variables iniciales de algunos objetos.
 - Los avisos en pantalla muestran los botones de la Vita en vez de los de Xbox.

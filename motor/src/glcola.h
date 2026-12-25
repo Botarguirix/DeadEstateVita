@@ -120,6 +120,7 @@ SINC(vglGetTexDataPointer)
 SINC(vglMemFree)
 SINC(vglSetSemanticBindingMode)
 #endif
+static inline void borraTex(GLuint id) { cola::mete([=] { glDeleteTextures(1, &id); }); }   // en orden, sin esperar al otro hilo
 static inline void finGpu() { glFinish(); }   // la de verdad: se llama desde el hilo de OpenGL
 #undef glTexParameteri
 #define glTexParameteri q_glTexParameteri

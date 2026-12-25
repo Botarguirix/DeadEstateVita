@@ -1261,6 +1261,11 @@ static const size_t kFreeSurfMax = 16;
 int gEscenas = 0;   // aperturas por fotograma del proximo destino (0: las de vitaGL)
 int gFbosCreated = 0;   // framebuffers creados de verdad (diagnostico)
 bool gNoSurfPool = false;   // diagnostico (save/surfstress): crear y borrar de verdad, como antes
+// vitaGL marca una textura como usada al leerla, no al dibujar DENTRO de ella: borrar una superficie recien pintada soltaba su memoria al momento y la
+// GPU acababa de pintar sobre lo que ya era de otro (cabeceras de memoria pisadas: el juego se cerraba, volcados del 24 y 25-12). Se borran mas tarde.
+static std::vector<std::pair<unsigned long long, GLuint>> gMorir;
+static void jubilaTex(GLuint id) { gMorir.push_back({gFrame, id}); }
+static void entierra(bool todas) { size_t k = 0; while (k < gMorir.size() && (todas || gMorir[k].first + 5 < gFrame)) borraTex(gMorir[k++].second); gMorir.erase(gMorir.begin(), gMorir.begin() + k); }
 static void clearBound() {   // limpia a 0 el framebuffer enlazado, sin tijera ni mascara de color
     bool sc = gScOn; recorte(false);
     glColorMask(1, 1, 1, 1);
@@ -1297,9 +1302,9 @@ int surfaceCreate(int w, int h) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rw, rh, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     texParams(t.id);
     if (!gNoSurfPool && gFbosCreated >= 36 && gBareFbo.empty() && !gFreeSurf.empty()) {   // sin framebuffers libres: el de la superficie guardada mas antigua
-        glDeleteTextures(1, &gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
+        jubilaTex(gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
     }
-    if (!gNoSurfPool && !gBareFbo.empty()) { if (gJubilados >= 6) { vaciaJubilados(); gJubilados = 0; gLimpiezas++; } gJubilados++; t.fbo = gBareFbo.back(); gBareFbo.pop_back(); }
+    if (!gNoSurfPool && !gBareFbo.empty()) { if (gJubilados >= 6) { vaciaJubilados(); entierra(true); gJubilados = 0; gLimpiezas++; } gJubilados++; t.fbo = gBareFbo.back(); gBareFbo.pop_back(); }
     else { glGenFramebuffers(1, &t.fbo); gFbosCreated++; }
     glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.id, 0);
@@ -1331,7 +1336,7 @@ void surfaceFree(int h) {
     if (gNoSurfPool) { glDeleteFramebuffers(1, &it->second.fbo); glDeleteTextures(1, &it->second.id); gDyn.erase(it); return; }
     gFreeSurf.push_back({it->second.w, it->second.h, it->second.div, it->second.id, it->second.fbo});
     if (gFreeSurf.size() > kFreeSurfMax) {   // la mas antigua suelta su textura (memoria) y guarda solo el framebuffer
-        glDeleteTextures(1, &gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
+        jubilaTex(gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
     }
     gDyn.erase(it);
 }
@@ -1589,7 +1594,7 @@ void endFrame() {
         std::string l; for (auto& k : gTexVerts) { Tex* t = k.first >= 0 ? find(k.first) : nullptr; char b[48]; std::snprintf(b, sizeof b, " %d:%ld(id%u)", k.first, k.second, t ? t->id : 0u); l += b; if (l.size() > 420) break; }
         gfxLog("[texframe] %llu:%s\n", (unsigned long long)gFrame, l.c_str()); gTexVerts.clear();
     }
-    gInFrame = false; gJubilados = 0;
+    gInFrame = false; gJubilados = 0; entierra(false);
     gSyncDraw = false;
     recorte(false);
 #ifndef __vita__
