@@ -1269,6 +1269,18 @@ static void clearBound() {   // limpia a 0 el framebuffer enlazado, sin tijera n
     if (sc) recorte(true, gSc[0], gSc[1], gSc[2], gSc[3]);
 }
 static void rebindCurrent() { Tex* cur = gTarget ? find(gTarget) : nullptr; glBindFramebuffer(GL_FRAMEBUFFER, cur ? cur->fbo : 0); }
+// vitaGL no destruye el destino de dibujo de un framebuffer reutilizado hasta unos fotogramas despues, y la consola admite unos 48 a la vez: la galeria
+// crea unos 180 cuadros en un solo fotograma y a partir de ahi fallaban. Cada pocos se espera a la GPU y se le hace vaciar su lista (4 turnos).
+static int gJubilados = 0, gLimpiezas = 0;
+#ifdef __vita__
+extern "C" SceUID gc_mutex[2];
+static void vaciaJubilados() {
+    cola::mete([] { finGpu(); for (int k = 0; k < 4; k++) { sceKernelWaitSema(gc_mutex[1], 1, nullptr); sceKernelSignalSema(gc_mutex[0], 1); } sceKernelWaitSema(gc_mutex[1], 1, nullptr); sceKernelSignalSema(gc_mutex[1], 1); });
+}
+#else
+static void vaciaJubilados() {}
+#endif
+int limpiezas() { return gLimpiezas; }
 int surfaceCreate(int w, int h) {
     if (w <= 0 || h <= 0) return -1;
     flush();
@@ -1287,7 +1299,7 @@ int surfaceCreate(int w, int h) {
     if (!gNoSurfPool && gFbosCreated >= 36 && gBareFbo.empty() && !gFreeSurf.empty()) {   // sin framebuffers libres: el de la superficie guardada mas antigua
         glDeleteTextures(1, &gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
     }
-    if (!gNoSurfPool && !gBareFbo.empty()) { t.fbo = gBareFbo.back(); gBareFbo.pop_back(); }
+    if (!gNoSurfPool && !gBareFbo.empty()) { if (gJubilados >= 6) { vaciaJubilados(); gJubilados = 0; gLimpiezas++; } gJubilados++; t.fbo = gBareFbo.back(); gBareFbo.pop_back(); }
     else { glGenFramebuffers(1, &t.fbo); gFbosCreated++; }
     glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.id, 0);
@@ -1577,7 +1589,7 @@ void endFrame() {
         std::string l; for (auto& k : gTexVerts) { Tex* t = k.first >= 0 ? find(k.first) : nullptr; char b[48]; std::snprintf(b, sizeof b, " %d:%ld(id%u)", k.first, k.second, t ? t->id : 0u); l += b; if (l.size() > 420) break; }
         gfxLog("[texframe] %llu:%s\n", (unsigned long long)gFrame, l.c_str()); gTexVerts.clear();
     }
-    gInFrame = false;
+    gInFrame = false; gJubilados = 0;
     gSyncDraw = false;
     recorte(false);
 #ifndef __vita__

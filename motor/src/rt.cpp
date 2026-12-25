@@ -134,7 +134,7 @@ void Game::asyncEvent(int sub, std::vector<std::pair<const char*, Value>> kv) { 
 LayerRt* Game::layerById(int id) { for (auto& l : layers) if (l->id == id) return l.get(); return nullptr; }
 LayerRt* Game::layer(const Value& v) { if (v.isStr()) { for (auto& l : layers) if (l->name == v.s->s) return l.get(); return nullptr; } return v.isNum() ? layerById(v.ival()) : nullptr; }
 void Game::setActive(Inst* i, bool a) { if (i->active == a || i->dead) return; i->active = a; auto& l = byObj[i->object]; if (a) l.push_back(i); else l.erase(std::remove(l.begin(), l.end(), i), l.end()); if (l.size() < 2) objSello++; orderDirty = true; }
-namespace gfx { void preload(int tex); int supVivas(); }
+namespace gfx { void preload(int tex); int supVivas(); int limpiezas(); }
 // pide en segundo plano las paginas de un sprite que va a verse; una vez por sala
 static void pideSprite(int k) {
     static std::vector<int> hecho; if (k < 0 || k >= (int)G.sprites.size() || !G.sprites[k].alive) return; if ((int)hecho.size() <= k) hecho.resize(G.sprites.size(), -1);
@@ -182,7 +182,7 @@ void Game::enterRoom(int r) {
         if (ccSala >= 0) { static Inst* dum = nullptr; if (!dum) { dum = new Inst(); dum->rc = 1; dum->lay = new Layout(); } runOn(ccSala, dum, dum); }
     }
     int nr = nextRoom; nextRoom = -1; eventAll(7, 4); if (nr >= 0 && nextRoom < 0) nextRoom = nr; sweep();
-    extern int limpiaSup(); const int ls = limpiaSup(); logf("[sala] %d %s (antes %d): %d instancias, %.0f ms, %d superficies (%d liberadas)\n", r, nombre.c_str(), prev, (int)insts.size(), nowMs() - t, gfx::supVivas(), ls);
+    extern int limpiaSup(); const int ls = limpiaSup(); logf("[sala] %d %s (antes %d): %d instancias, %.0f ms, %d superficies (%d liberadas), %d limpiezas\n", r, nombre.c_str(), prev, (int)insts.size(), nowMs() - t, gfx::supVivas(), ls, gfx::limpiezas());
 }
 void initGlobals();
 void Game::start() {

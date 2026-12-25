@@ -79,6 +79,22 @@ FN(sprite_duplicate) { Sprite* s = spr(a[0]); if (!s) return Value(-1); Sprite q
 FN(sprite_delete) { Sprite* s = spr(a[0]); if (!s) return Value(false); for (int t : s->dyn) { bool used = false; for (auto& q : G.sprites) if (&q != s && q.alive && std::find(q.dyn.begin(), q.dyn.end(), t) != q.dyn.end()) used = true; if (!used) gfx::freeDynamic(t); } s->dyn.clear(); s->alive = false; return Value(true); }
 static int snap(const Value* a, int n) { int h = sh(a[0]), w = I(3), ht = I(4), sw, shh; if (!gfx::surfaceSize(h, sw, shh) || w < 1 || ht < 1) return -1; std::vector<unsigned char> px; if (!gfx::surfaceRead(h, I(1), I(2), w, ht, px)) return -1; return gfx::createDynamic(px.data(), w, ht, false); }
 FN(sprite_create_from_surface) { int t = snap(a, n); if (t > -1000) return Value(-1); Sprite s; s.name = "_superficie_" + std::to_string(G.sprites.size()); s.w = I(3); s.h = I(4); s.l = s.t = 0; s.r = s.w - 1; s.b = s.h - 1; s.bboxMode = 1; s.sep = 0; s.ox = I(7); s.oy = I(8); s.speed = 1; s.speedType = 1; s.dyn.push_back(t); for (size_t k = 0; k < G.sprites.size(); k++) if (!G.sprites[k].alive) { G.sprites[k] = std::move(s); return Value((int)k); } G.sprites.push_back(std::move(s)); return Value((int)G.sprites.size() - 1); }
+// El juego de PC pinta siempre los botones de Xbox. Aqui cada icono pasa a ser el de la Vita, con los dibujos que ya trae el juego: los de PlayStation
+// y, para L y R, los de Switch. Lo que el juego llama LB y RB son las mitades izquierda y derecha del tactil: esos dos los dibuja el motor.
+void iconosVita() {
+    static const char* par[][2] = {{"sprGPXboxA", "sprDualShockCross"}, {"sprGPXboxB", "sprDualShockCircle"}, {"sprGPXboxX", "sprDualShockSquare"}, {"sprGPXboxY", "sprDualShockTriangle"}, {"sprGPXboxLT", "sprGPSwitchLB"}, {"sprGPXboxRT", "sprGPSwitchRB"}};
+    auto de = [](const char* n) -> Sprite* { auto it = G.assetIdx.find(n); return it != G.assetIdx.end() && it->second >= 0 && it->second < (int)G.sprites.size() && G.sprites[it->second].name == n ? &G.sprites[it->second] : nullptr; };
+    int hechos = 0; for (auto& p : par) { Sprite *a = de(p[0]), *b = de(p[1]); if (!a || !b) continue; Sprite c = *b; c.name = p[0]; *a = std::move(c); hechos++; if (Fr f; frameOf(*a, 0, f) && f.tex >= 0) gfx::preload(f.tex); }
+    const int w = 19, h = 12; for (int lado = 0; lado < 2; lado++) {
+        Sprite* s = de(lado ? "sprGPXboxRB" : "sprGPXboxLB"); if (!s) continue; std::vector<unsigned char> px((size_t)w * h * 4, 0);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            const bool ex = x == 0 || x == w - 1, ey = y == 0 || y == h - 1; if (ex && ey) continue; const bool lleno = lado ? x > w / 2 : x < w / 2; unsigned char* q = &px[((size_t)y * w + x) * 4];
+            if (ex || ey || lleno) q[0] = q[1] = q[2] = 255; else { q[0] = 13; q[1] = 11; q[2] = 45; } q[3] = 255; }
+        const int t = gfx::createDynamic(px.data(), w, h, false); if (t > -1000) continue;
+        Sprite c; c.name = s->name; c.w = w; c.h = h; c.l = c.t = 0; c.r = w - 1; c.b = h - 1; c.bboxMode = 1; c.sep = 0; c.ox = w / 2; c.oy = h / 2; c.speed = 1; c.speedType = 1; c.dyn.push_back(t); *s = std::move(c); hechos++;
+    }
+    logf("[iconos] %d de 8 botones con el dibujo de la Vita\n", hechos);
+}
 FN(sprite_add_from_surface) { if (Sprite* s = spr(a[0])) if (!s->dyn.empty()) { int t = snap(a + 1, n - 1); if (t <= -1000) s->dyn.push_back(t); } return Value(); }
 FN(sprite_add) { logf("[sprite_add] %s\n", S(0).c_str()); return Value(-1); }
 static void texDim(int t, float& w, float& h) { int x = 1, y = 1; if (t <= -1000) { if (!gfx::surfaceSize(t, x, y)) gfx::texSize(t, x, y); } else if (t >= 0 && t < (int)G.pageSize.size()) { x = G.pageSize[t].first; y = G.pageSize[t].second; } w = (float)std::max(1, x); h = (float)std::max(1, y); }

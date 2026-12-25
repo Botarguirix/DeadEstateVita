@@ -43,6 +43,7 @@ extern "C" void* __wrap___sfp(void* r) { if (gSfpOk) sceKernelLockLwMutex(&gSfpM
 namespace gfx { extern int gEscenas; }
 static int gRtVivos = 0, gGxmAvisos = 0; alignas(16) static uint8_t gBasura[16384];
 #define GXMLOG(...) do { if (gGxmAvisos < 60) { gGxmAvisos++; logf(__VA_ARGS__); } } while (0)
+static int gGxmBuenos = 0; static SceGxmRenderTarget *volatile gRtAbierto = nullptr, *volatile gRtPend = nullptr;   // destino con la escena abierta, y el que espera a que se cierre para destruirlo
 struct Esc { unsigned w = 0, h = 0, dib = 0, ind = 0, us = 0; bool prof = false; void* dat = nullptr; }; static Esc gEsc[64]; static volatile int gEscN = 0; static volatile bool gMideEsc = false;   // guion "escenas FRAME x"
 extern "C" {
 int __real_sceGxmReserveVertexDefaultUniformBuffer(SceGxmContext*, void**); int __real_sceGxmReserveFragmentDefaultUniformBuffer(SceGxmContext*, void**);
@@ -53,16 +54,16 @@ int __wrap_sceGxmReserveFragmentDefaultUniformBuffer(SceGxmContext* c, void** b)
 int __wrap_sceGxmCreateRenderTarget(const SceGxmRenderTargetParams* p, SceGxmRenderTarget** t) {
     SceGxmRenderTargetParams q = *p; if (gfx::gEscenas > 0) q.scenesPerFrame = (uint16_t)gfx::gEscenas; int r = __real_sceGxmCreateRenderTarget(&q, t);
     while (r < 0 && q.scenesPerFrame > 1) { GXMLOG("[gxm] destino %dx%d con %d escenas: 0x%08x (%d vivos)\n", q.width, q.height, q.scenesPerFrame, r, gRtVivos); q.scenesPerFrame /= 2; r = __real_sceGxmCreateRenderTarget(&q, t); }
-    if (r >= 0) gRtVivos++; GXMLOG("[gxm] destino %dx%d, %d escenas: 0x%08x (%d vivos)\n", q.width, q.height, q.scenesPerFrame, r, gRtVivos); return r; }
-int __wrap_sceGxmDestroyRenderTarget(SceGxmRenderTarget* t) { int r = __real_sceGxmDestroyRenderTarget(t); if (r >= 0) gRtVivos--; else GXMLOG("[gxm] destruir destino: 0x%08x\n", r); return r; }
-int __wrap_sceGxmBeginScene(SceGxmContext* c, unsigned f, const SceGxmRenderTarget* t, const SceGxmValidRegion* v, SceGxmSyncObject* a, SceGxmSyncObject* b, const SceGxmColorSurface* s, const SceGxmDepthStencilSurface* d) { int r = __real_sceGxmBeginScene(c, f, t, v, a, b, s, d); if (r < 0) GXMLOG("[gxm] abrir escena: 0x%08x\n", r);
+    if (r >= 0) { gRtVivos++; if (gGxmBuenos++ >= 60) return r; logf("[gxm] destino %dx%d, %d escenas (%d vivos)\n", q.width, q.height, q.scenesPerFrame, gRtVivos); return r; } GXMLOG("[gxm] destino %dx%d, %d escenas: 0x%08x (%d vivos)\n", q.width, q.height, q.scenesPerFrame, r, gRtVivos); return r; }
+int __wrap_sceGxmDestroyRenderTarget(SceGxmRenderTarget* t) { if (t && t == gRtAbierto && !gRtPend) { gRtPend = t; return 0; } int r = __real_sceGxmDestroyRenderTarget(t); if (r >= 0) gRtVivos--; else GXMLOG("[gxm] destruir destino: 0x%08x\n", r); return r; }
+int __wrap_sceGxmBeginScene(SceGxmContext* c, unsigned f, const SceGxmRenderTarget* t, const SceGxmValidRegion* v, SceGxmSyncObject* a, SceGxmSyncObject* b, const SceGxmColorSurface* s, const SceGxmDepthStencilSurface* d) { if (SceGxmRenderTarget* q = gRtPend; q && q != t) { gRtPend = nullptr; sceGxmFinish(c); if (__real_sceGxmDestroyRenderTarget(q) >= 0) gRtVivos--; } int r = __real_sceGxmBeginScene(c, f, t, v, a, b, s, d); if (r >= 0) gRtAbierto = const_cast<SceGxmRenderTarget*>(t); if (r < 0) GXMLOG("[gxm] abrir escena: 0x%08x\n", r);
     if (gMideEsc && gEscN < 64) { Esc& e = gEsc[gEscN]; e = Esc(); if (s) { e.dat = sceGxmColorSurfaceGetData(s); SceGxmColorSurface q = *s; unsigned x0, y0, x1, y1; sceGxmColorSurfaceGetClip(&q, &x0, &y0, &x1, &y1); e.w = x1 + 1; e.h = y1 + 1; } e.prof = d != nullptr; }
     return r; }
 int __real_sceGxmDraw(SceGxmContext*, SceGxmPrimitiveType, SceGxmIndexFormat, const void*, unsigned);
 int __wrap_sceGxmDraw(SceGxmContext* c, SceGxmPrimitiveType p, SceGxmIndexFormat f, const void* i, unsigned n) { if (gMideEsc && gEscN < 64) { gEsc[gEscN].dib++; gEsc[gEscN].ind += n; } return __real_sceGxmDraw(c, p, f, i, n); }
 int __real_sceGxmEndScene(SceGxmContext*, const SceGxmNotification*, const SceGxmNotification*);
 int __wrap_sceGxmEndScene(SceGxmContext* c, const SceGxmNotification* v, const SceGxmNotification* f) {   // medidor: cada escena por separado, esperando a la GPU
-    if (!gMideEsc) return __real_sceGxmEndScene(c, v, f); unsigned a = sceKernelGetProcessTimeLow(); int r = __real_sceGxmEndScene(c, v, f); sceGxmFinish(c); if (gEscN < 64) gEsc[gEscN++].us = sceKernelGetProcessTimeLow() - a; return r; }
+    gRtAbierto = nullptr; if (!gMideEsc) return __real_sceGxmEndScene(c, v, f); unsigned a = sceKernelGetProcessTimeLow(); int r = __real_sceGxmEndScene(c, v, f); sceGxmFinish(c); if (gEscN < 64) gEsc[gEscN++].us = sceKernelGetProcessTimeLow() - a; return r; }
 }
 
 static uint64_t gBootT0 = 0;
@@ -148,6 +149,7 @@ int main() {
     if (!sinHilo) gfx::arrancaCola(); logf("[gfx] OpenGL en %s\n", sinHilo ? "el hilo del juego" : "su propio hilo");
     gPrincipal = sceKernelGetThreadId(); hilo("de_vigila", vigilante, 0x10000100, 0);
     sceIoMkdir((root + "/fuentes").c_str(), 0777); mods::sistema(letraSistema); mods::init({"app0:/fuentes", root + "/fuentes"}, save + "/mods.ini");
+    { extern void iconosVita(); iconosVita(); }
     G.start(); bootMark("start ok"); logf("[vita] arranque %.0f ms\n", nowMs() - t0);
     bool ev[16] = {}; double tS = 0, tD = 0, tE = 0, peor = 0; int n = 0, tarde = 0; uint64_t ini = sceKernelGetProcessTimeWide(), prev = ini;
     { video::registraVita(); }

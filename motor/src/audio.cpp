@@ -1,5 +1,6 @@
 #include "audio.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <dirent.h>
@@ -38,8 +39,10 @@ struct Voice {
     OggVorbis_File vf; bool ogg = false; int oggCh = 2, oggRate = 44100;
     std::vector<int16_t> buf; size_t bufPos = 0; double frac = 0;
     // descompresion por adelantado en hilos aparte: el mezclador solo consume 'buf' y cambia a 'nbuf' cuando esta lista
-    std::vector<int16_t> nbuf; volatile int nstate = 0;   // 0 nada pedido, 1 en un hilo, 2 lista
-    volatile bool dec = false, nend = false;             // dec: un hilo la esta usando (no se libera); nend: fin del ogg sin bucle
+    // nstate: 0 nada pedido, 1 en un hilo (no se toca ni se libera), 2 lista. Es la unica senal entre hilos y lo ultimo que escribe el que descomprime:
+    // con dos variables, la segunda podia pisar la peticion siguiente y la voz se liberaba mientras otro hilo la usaba (memoria rota)
+    std::vector<int16_t> nbuf; std::atomic<int> nstate{0};
+    bool nend = false;                                   // fin del ogg sin bucle
     std::string path;
     volatile double ir = -1; volatile double t = 0;   // ir: segundo al que saltar (lo hace el mezclador); t: segundo actual (ogg)
 };
@@ -194,7 +197,7 @@ static void* decodeThread(void* arg) {
         Voice* v;
         { vs::SysLock lk(decMx()); if (gDecQueue.empty()) continue; v = gDecQueue.front(); gDecQueue.erase(gDecQueue.begin()); }
         decodeJob(*v);
-        v->nstate = 2; v->dec = false;
+        v->nstate = 2;   // desde aqui la voz es del mezclador
     }
     return nullptr;
 }
@@ -207,7 +210,7 @@ static void pedirDecodificar(Voice& v) {   // desde el hilo de mezcla
             pthread_attr_destroy(&at);
         }
     }
-    v.nstate = 1; v.dec = true;
+    v.nstate = 1;
     { vs::SysLock lk(decMx()); gDecQueue.push_back(&v); }
     decSema().post();
 }
@@ -330,13 +333,12 @@ float lengthSeconds(const std::string& path, bool isOgg) {
     auto lc = lenCache.find(path);
     if (lc != lenCache.end()) return lc->second;
     if (isOgg || esOga(path)) { OggVorbis_File vf; if (ov_fopen(path.c_str(), &vf) != 0) return 0; double t = ov_time_total(&vf, -1); ov_clear(&vf); return lenCache[path] = (float)t; }
-    const Pcm* p = nullptr;
     {
         vs::SysLock lk(gMx);
         auto it = gCache.find(path);
-        if (it != gCache.end()) p = it->second;
+        if (it != gCache.end() && it->second) return lenCache[path] = (float)it->second->frames() / it->second->rate;   // con el candado: el cargador puede liberarlo
     }
-    if (!p) {   // duracion pedida antes de cargarlo: solo la cabecera (leer el wav entero costaba 0,5-0,8 s en la Vita)
+    {   // duracion pedida antes de cargarlo: solo la cabecera (leer el wav entero costaba 0,5-0,8 s en la Vita)
         float s = 0;
         if (FILE* f = std::fopen(path.c_str(), "rb")) {
             uint8_t h[12]; int ch = 0, bits = 16; uint32_t rate = 0;
@@ -360,7 +362,6 @@ float lengthSeconds(const std::string& path, bool isOgg) {
         }
         return lenCache[path] = s;
     }
-    return lenCache[path] = (float)p->frames() / p->rate;
 }
 
 // lee un frame (L,R) de una voz; false si termino
@@ -368,7 +369,7 @@ static bool nextFrame(Voice& v, float& l, float& r) {
     if (v.pending) { l = r = 0; return true; }   // esperando al cargador
     if (v.ir >= 0 && !v.streaming) { if (v.pcm) v.pos = v.ir * v.pcm->rate; v.ir = -1; }
     if (v.ir >= 0) {   // salto en un ogg: se tira lo preparado y un hilo reabre en la nueva posicion
-        if (v.dec) { l = r = 0; return true; }
+        if (v.nstate == 1) { l = r = 0; return true; }
         v.buf.clear(); v.bufPos = 0; v.nstate = 0; v.nend = false; v.frac = 0;
         pedirDecodificar(v); l = r = 0; return true;
     }
@@ -453,7 +454,7 @@ void mix(int16_t* out, int frames) {
     {                                                   // en la tarjeta bloqueaba audio_is_playing en el hilo principal: tirones de 40-60 ms)
         vs::SysLock lk(gMx);
         for (auto it = gVoices.begin(); it != gVoices.end();) {
-            if ((*it)->done && !(*it)->opening && !(*it)->dec) { fin.push_back(std::move(*it)); it = gVoices.erase(it); } else ++it;
+            if ((*it)->done && !(*it)->opening && (*it)->nstate != 1) { fin.push_back(std::move(*it)); it = gVoices.erase(it); } else ++it;
         }
     }
     for (auto& v : fin) if (v->ogg) ov_clear(&v->vf);

@@ -61,7 +61,7 @@ int main(int argc, char** argv) {
     gfx::gLogHook = [](const char* m) { logf("%s", m); }; gfx::init(G.cfg.data + "/tex", 512u << 20); for (size_t k = 0; k < G.pageSize.size(); k++) gfx::setPageSize((int)k, G.pageSize[k].first, G.pageSize[k].second); gfx::setScreen(960, 540, 960, 540); gfx::flushLog();
     audio::init(); SDL_AudioDeviceID dev = 0; if (!turbo) { SDL_AudioSpec w{}, h{}; w.freq = audio::kRate; w.format = AUDIO_S16SYS; w.channels = 2; w.samples = 1024; w.callback = audioCb; dev = SDL_OpenAudioDevice(nullptr, 0, &w, &h, 0); if (dev) SDL_PauseAudioDevice(dev, 0); }
     { const char* d = std::getenv("DE_FUENTES"); mods::init({d ? d : "motor/vita/fuentes", std::string(argv[2]) + "/fuentes"}, std::string(argv[2]) + "/mods.ini"); }
-    bool menu = false; std::vector<int16_t> mud(1470); G.start(); logf("[pc] arranque %.0f ms\n", nowMs() - t0); bool quit = false; bool cur[256] = {}, gp[16] = {}, mb[4] = {}; SDL_GameController* pad = nullptr; double tS = 0, tD = 0, peor = 0, sig = nowMs(); int cuenta = 0;
+    bool menu = false; std::vector<int16_t> mud(1470); if (std::getenv("DE_ICONOS")) { extern void iconosVita(); iconosVita(); } G.start(); logf("[pc] arranque %.0f ms\n", nowMs() - t0); bool quit = false; bool cur[256] = {}, gp[16] = {}, mb[4] = {}; SDL_GameController* pad = nullptr; double tS = 0, tD = 0, peor = 0, sig = nowMs(); int cuenta = 0;
     int m0 = -1, m1 = -1; if (const char* z = std::getenv("DE_MUESTRA")) { std::sscanf(z, "%d,%d", &m0, &m1); DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &gMain, 0, FALSE, DUPLICATE_SAME_ACCESS); CreateThread(nullptr, 0, muestra, nullptr, 0, nullptr); }
     for (int f = 0; !quit && (frames < 0 || f < frames); f++) {
 #ifdef VMSTAT
