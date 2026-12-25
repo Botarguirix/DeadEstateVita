@@ -42,6 +42,8 @@ static std::unordered_map<ArrObj*, bool> gArrMark;
 static void markV(const Value& v) { if (v.t == V_ARR) { if (gArrMark.emplace(v.a, true).second) for (auto& x : v.a->v) if (x.t >= V_ARR) gWork.push_back(&x); } else if (v.t == V_OBJ && !v.o->mark) { v.o->mark = true; for (auto& x : v.o->f) if (x.t >= V_ARR) gWork.push_back(&x); if (v.o->kind == O_METHOD) gWork.push_back(&((Method*)v.o)->self); } }
 static void markO(Obj* o) { if (!o) return; for (auto& x : o->f) if (x.t >= V_ARR) markV(x); }
 void Game::gc() {
+    // El juego apunta aqui cada pantalla de cada piso y no lo lee ni lo vacia nunca: sin esto la memoria crece en cada piso
+    { static const int as = nid("allScreens"); Value v = getVar(global, as); if (v.isNum()) if (auto* l = lists.get(v)) l->clear(); }
     double t = nowMs(); size_t antes = gLive; gArrMark.clear(); for (Obj* o = gHead.next; o && o != &gHead; o = o->next) o->mark = false;
     global->mark = true; markO(global); for (auto& c : code) if (c.statics) { c.statics->mark = true; markO(c.statics); }
     for (Inst* i : insts) markO(i);
@@ -58,6 +60,12 @@ void Game::gc() {
     gGcAt = std::max<size_t>(20000, gLive * 2); if (cfg.verbose || nowMs() - t > 4) logf("[gc] %d -> %d objetos, %.1f ms\n", (int)antes, (int)gLive, nowMs() - t);
 }
 
+// DE_MEMORIA=1 (PC): lo que ocupan las salas y los objetos al salir
+void censoMemoria() {
+    size_t b = 0, llenas = 0, ob = 0; for (auto& r : G.rooms) { b += sizeof r + r.name.capacity() + r.insts.capacity() * sizeof(RoomInst); llenas += r.parsed; for (auto& l : r.layers) b += sizeof l + l.name.capacity() + l.insts.capacity() * 4 + l.spr.capacity() * sizeof(AssetSpr); }
+    for (Obj* o = gHead.next; o && o != &gHead; o = o->next) ob += sizeof(Obj) + o->f.size() * sizeof(Value);
+    logf("[memoria] %d salas (%d llenas): %d KB | %d objetos: %d KB\n", (int)G.rooms.size(), (int)llenas, (int)(b >> 10), (int)gLive, (int)(ob >> 10));
+}
 void gcCenso() { G.gc(); int sm = 0; std::map<int, int> rcs; for (Obj* o = gHead.next; o && o != &gHead; o = o->next) if (!o->mark) { sm++; rcs[o->rc]++; if (sm % 4000 == 1) logf("   rc %d %s campos %d\n", o->rc, o->kind == O_METHOD ? (((Method*)o)->func >= kCodeBase ? G.code[((Method*)o)->func - kCodeBase].name : "int") : o->ctor >= 0 ? G.code[o->ctor].name : "suelto", (int)o->f.size()); } logf("[censo] sin marcar tras recoger: %d\n", sm); for (auto& e : rcs) logf("   rc %d: %d\n", e.first, e.second); std::map<std::string, int> m; for (Obj* o = gHead.next; o && o != &gHead; o = o->next) { std::string k = o->kind == O_METHOD ? "metodo " + std::string(((Method*)o)->func >= kCodeBase ? G.code[((Method*)o)->func - kCodeBase].name : "int") : o->ctor >= 0 ? std::string("struct ") + G.code[o->ctor].name : "struct suelto"; m[k]++; } std::vector<std::pair<int, std::string>> v; for (auto& e : m) v.push_back({e.second, e.first}); std::sort(v.rbegin(), v.rend()); logf("[censo] %d objetos, %d instancias, mapas %d listas %d rejillas %d bufs %d\n", (int)gLive, (int)G.insts.size(), (int)G.maps.v.size(), (int)G.lists.v.size(), (int)G.grids.v.size(), (int)G.bufs.v.size()); for (size_t k = 0; k < v.size() && k < 25; k++) logf("  %7d %s\n", v[k].first, v[k].second.c_str()); }
 // ---- azar: WELL512, el generador de GameMaker
 void Game::seed(uint32_t s) { for (int k = 0; k < 16; k++) { s = (s * 214013u + 2531011u) >> 16 & 0x7fffffff; rs[k] = s; } ri = 0; }

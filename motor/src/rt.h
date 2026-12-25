@@ -47,7 +47,8 @@ struct RoomInst { float x, y; int obj, id, cc; float xs, ys, ispd; int iidx; uin
 struct AssetSpr { int sprite; float x, y, xs, ys; uint32_t col; float spd; int spdType; float frame, rot; };
 struct BgEl { int id = -1; bool visible = true; int sprite = -1; bool htile = false, vtile = false, stretch = false; uint32_t col = 0xFFFFFFFF; float frame = 0, spd = 0; int spdType = 0; float xs = 1, ys = 1; };
 struct LayerDef { std::string name; int id, type; double depth; float x, y, hs, vs; bool visible; std::vector<int> insts; BgEl bg; std::vector<AssetSpr> spr; };
-struct RoomDef { std::string name; int w, h; bool persistent; int cc; bool parsed = false; uint32_t off; std::vector<RoomInst> insts; std::vector<LayerDef> layers; std::vector<int> order; };
+struct RoomDef { std::string name; int w, h; bool persistent; int cc; bool parsed = false; uint32_t off; std::vector<RoomInst> insts; std::vector<LayerDef> layers; std::vector<int> order;
+    int base = -1, id0 = 0; bool vacia = false, copiada = false; };   // copia sin rellenar de la sala base: sus instancias empiezan en id0 (ver room_duplicate)
 struct Ins { uint8_t op, k; uint16_t n; int32_t a; union { double d; StrObj* s; struct { Layout* lay; int32_t slot; } ic; Value (*fn)(struct Ctx&, Value*, int); }; };
 struct Code { const char* name; uint32_t addr, len, off; int nargs; bool decoded = false; std::vector<Ins> ins; int nloc = 0, narg = 0; Obj* statics = nullptr; bool staticDone = false; bool ctor = false; int fail = 0; uint32_t calls = 0; };
 

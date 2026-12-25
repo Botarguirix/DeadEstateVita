@@ -214,8 +214,21 @@ FN(room_restart) { G.gotoRoom(G.room); return Value(); }
 FN(room_exists) { return Value(a[0].isNum() && I(0) >= 0 && I(0) < (int)G.rooms.size()); }
 FN(room_get_name) { return Value(I(0) >= 0 && I(0) < (int)G.rooms.size() ? G.rooms[I(0)].name : std::string("<undefined>")); }
 FN(room_set_persistent) { G.roomPersist[I(0)] = a[1].truthy(); if (!a[1].truthy()) { auto it = G.saved.find(I(0)); if (it != G.saved.end()) { for (Inst* i : it->second.insts) Value::drop(V_OBJ, i); G.saved.erase(it); } } return Value(); }
-FN(room_duplicate) { int k = I(0); if (k < 0 || k >= (int)G.rooms.size()) return Value(-1); G.parseRoom(G.rooms[k]); RoomDef r = G.rooms[k]; r.name = "_duplicada_" + std::to_string(G.rooms.size()); for (auto& i : r.insts) { int o = i.id; i.id = G.nextId++; for (auto& l : r.layers) for (int& q : l.insts) if (q == o) q = i.id; } G.assetIdx[r.name] = (int)G.rooms.size(); G.rooms.push_back(std::move(r)); return Value((int)G.rooms.size() - 1); }
-FN(room_instance_clear) { int k = I(0); if (k >= 0 && k < (int)G.rooms.size()) { G.parseRoom(G.rooms[k]); G.rooms[k].insts.clear(); } return Value(); }
+// Cada piso duplica 600-800 salas y casi ninguna se visita: la copia apunta su base y se rellena al entrar (parseRoom). Copiarlas enteras gastaba
+// megas de RAM por piso que no volvian nunca.
+FN(room_duplicate) {
+    int k = I(0); if (k < 0 || k >= (int)G.rooms.size()) return Value(-1); RoomDef& b = G.rooms[k]; G.parseRoom(b); RoomDef r;
+    r.name = "_duplicada_" + std::to_string(G.rooms.size()); r.w = b.w; r.h = b.h; r.persistent = b.persistent; r.cc = b.cc; r.off = b.off;
+    if (b.base < 0) { r.base = k; r.vacia = b.insts.empty(); r.id0 = G.nextId; G.nextId += (int)b.insts.size(); b.copiada = true; }
+    else { r.parsed = true; r.insts = b.insts; r.layers = b.layers; r.order = b.order; for (auto& i : r.insts) { int o = i.id; i.id = G.nextId++; for (auto& l : r.layers) for (int& q : l.insts) if (q == o) q = i.id; } }
+    G.assetIdx[r.name] = (int)G.rooms.size(); G.rooms.push_back(std::move(r)); return Value((int)G.rooms.size() - 1);
+}
+FN(room_instance_clear) {
+    int k = I(0); if (k < 0 || k >= (int)G.rooms.size()) return Value(); RoomDef& r = G.rooms[k];
+    if (r.base >= 0) { std::vector<RoomInst>().swap(r.insts); std::vector<LayerDef>().swap(r.layers); r.parsed = false; r.vacia = true; return Value(); }
+    if (r.copiada) for (auto& q : G.rooms) if (q.base == k) G.parseRoom(q);   // sus copias se quedan con lo que habia
+    G.parseRoom(r); r.insts.clear(); return Value();
+}
 FN(game_end) { G.ended = true; return Value(); }
 FN(game_restart) { G.restart = true; return Value(); }
 FN(game_get_speed) { return Value(I(0) == 0 ? G.gameSpeed : 1000000 / G.gameSpeed); }

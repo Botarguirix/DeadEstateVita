@@ -160,6 +160,8 @@ Partiendo de 43 fps, apagando en este orden: partículas +1, luces +2, sombras +
 
 **Fallos del motor corregidos, presentes en la 0.2.2:** las máscaras de colisión se leían sin tener en cuenta que están recortadas a la caja (200 sprites chocaban con una forma deformada) y `instance_create_depth`/`layer` ignoraban las variables iniciales (28 llamadas, entre ellas los controladores de piso). Recorrido tras el arreglo: 1283 de 1284 salas; la que faltaba, `rmGallery`, se corrigió después (ver «Problemas conocidos»). La 0.2.3 pública coincide con la personal en las 281 huellas, imagen incluida, con los recortes apagados.
 
+**Memoria que no se devolvía (24-12, sin probar en la Vita):** cada piso duplica 600-800 salas y el motor las copiaba enteras; además, el juego apunta cada pantalla en `global.allScreens` y no la lee ni la vacía nunca. En la t100 el heap subió de 36 a 42 MB en tres pisos, sobre 120 MB. Ahora la copia se rellena al visitarla y el recolector vacía esa lista. En PC, cuatro partidas seguidas pasando por los pisos 1 a 4 retienen 4,5 MB en vez de 23,3, con la misma lógica e imagen (281 huellas de la partida de siempre y 214 de esa sesión). El recolector paraba unos 45 ms en la Vita sin liberar casi nada; falta ver cuánto tarda ahora.
+
 ## Problemas conocidos
 
 - **Galería congelada con el stick derecho, corregido en PC, sin probar en la Vita (24-12).** Empujarlo hacia arriba, a la izquierda o a la derecha dejaba el juego colgado para siempre; pasa también en la 0.2.2 y en la compilación t101. Es un fallo del propio juego: `input` guarda un número donde había una lista y la llamada siguiente no sale del bucle que la rellena. El motor la repone. 281 huellas iguales. `rmFloor4_Main54`, la otra sala que se atascaba, ya no lo hace desde el arreglo de las máscaras de colisión.
@@ -207,7 +209,7 @@ Cruz disparar/aceptar · Círculo saltar · Cuadrado o Select mapa · Triángulo
 Se pueden hacer sin el usuario:
 
 1. Jefes: 56-59 fps en los dos primeros pisos; faltan los demás pisos y los momentos con caídas a 49.
-2. Parones de 70-200 ms al empezar partida y al entrar en un piso (generación).
+2. Parones de 70-200 ms al empezar partida y al entrar en un piso (generación): el coste está repartido en unas 7.000 llamadas a scripts pequeños, sin ninguna que destaque. Medir en la Vita lo que ahorra no copiar las salas.
 3. Probar en la Vita la versión pública de la 0.2.3 con el arreglo de la galería (la t101 no lo lleva) y publicarla.
 4. Comprobar el sonido y los demás vídeos.
 

@@ -80,6 +80,10 @@ bool Game::load(std::string& err) {
 
 void Game::parseRoom(RoomDef& r) {
     if (r.parsed) return;
+    if (r.base >= 0) {   // copia: se rellena ahora, con los numeros de instancia que se le reservaron
+        const RoomDef& b = rooms[r.base]; r.parsed = true; r.layers = b.layers; r.order = b.order; if (r.vacia) return; r.insts = b.insts; int id = r.id0;
+        for (auto& i : r.insts) { int o = i.id; i.id = id++; for (auto& l : r.layers) for (int& q : l.insts) if (q == o) q = i.id; } return;
+    }
     r.parsed = true; uint32_t p = r.off, ol = d.u(p + 48), ll = d.u(p + 88);
     for (uint32_t k = 0, c = d.u(ol); k < c; k++) { uint32_t q = d.u(ol + 4 + 4 * k); r.insts.push_back({(float)d.i(q), (float)d.i(q + 4), d.i(q + 8), d.i(q + 12), d.i(q + 16), d.f(q + 20), d.f(q + 24), d.f(q + 28), d.i(q + 32), d.u(q + 36), d.f(q + 40), d.i(q + 44)}); }
     for (uint32_t k = 0, c = d.u(ll); k < c; k++) {
