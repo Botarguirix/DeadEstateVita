@@ -19,7 +19,7 @@ Todo (código, herramientas, pruebas y documentación) lo escribió una IA. El u
 | Modelo de IA | Uso |
 |---|---|
 | **Claude Opus 5.6** (Anthropic), con Claude Code | Diseño, código, depuración en la Vita y documentación |
-| **Claude Sonnet 5.6** (Anthropic), con Claude Code | Preparación de la versión 0.1.0-alpha |
+| **Claude Sonnet 5.6** (Anthropic), con Claude Code | Versiones publicadas, rendimiento, vídeos, correcciones del motor y documentación |
 
 ### ⚠️ Aviso legal
 

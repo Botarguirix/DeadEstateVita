@@ -165,6 +165,7 @@ Partiendo de 43 fps, apagando en este orden: partículas +1, luces +2, sombras +
 
 ## Problemas conocidos
 
+- **Sala previa al jefe final a 6 fps (25-12, t121): sin corregir.** En `rmEmptySpace_2`, saltando con el guion, el hilo de OpenGL pasa de 31 a unos 164 ms medio segundo después de entrar; la lógica sigue en 4-6 ms. Por eso no se llegó a probar el jefe del piso 5. Se está midiendo qué orden tarda.
 - **Cierre brusco en partida (versión pública: t104, t107 y t109; seguramente también t40): corregido (25-12).** La t110 y la t112, con el arreglo, terminan los 9.000 fotogramas sin volcados. La imagen se queda fija y el registro se corta. Los tres volcados (24 y 25-12, `work/lee_volcado.py`) acaban al reservar o liberar memoria de vitaGL, con las cabeceras pisadas por un dibujo (blanco con contorno `#0D0B2D`). vitaGL marca una textura como usada al leerla, no al dibujar dentro de ella: al borrar una superficie recién pintada soltaba su memoria al momento y la GPU acababa de pintar sobre lo que ya era de otro. Ahora esas texturas se borran 5 fotogramas después. En PC, 281 huellas iguales.
 - **Carrera de memoria en el sonido, corregida (24-12).** El hilo que descomprime escribía dos señales seguidas; si el mezclador pedía el trozo siguiente entre ambas, la voz se podía borrar mientras otro hilo la usaba. En PC, con 3 ms de pausa entre las dos, el código viejo revienta y el nuevo aguanta 750 sonidos. Era un fallo real, pero no la causa del cierre de arriba: las t107 y t109 ya llevaban este arreglo.
 - **Tope de 48 destinos de dibujo en partida (t110, piso 4): corregido en la 0.2.4 (25-12).** El juego deja superficies vivas sin liberarlas (enemigos muertos, controladores de pisos): hasta 43 a la vez en PC. Ahora la imagen se conserva y solo tienen destino las 38 usadas mas recientemente (`daFbo` y `enlaza` en `gfx.cpp`). PC: huellas identicas, tambien con 12 destinos (`DE_DESTINOS=12`). Vita: t113 y t114 terminan el recorrido y t115 la galeria, sin errores graficos; t116, con 12 destinos forzados (`destinos 1 12` en el guion), hace 14.800 cambios hasta el piso 2 sin errores (a 12-33 fps: es solo una prueba de esfuerzo).
@@ -211,6 +212,8 @@ Recortes para llegar a 60 fps (`DE_COMPLETO=1` los apaga en PC):
 Cruz disparar/aceptar · Círculo saltar · Cuadrado o Select mapa · Triángulo o mitad derecha táctil reciclar · L saltar · R disparar · mitad izquierda táctil especial · Start pausa · cruceta y stick izquierdo mover · stick derecho apuntar. El táctil vale en la pantalla o en el panel trasero.
 
 ## Próximos pasos
+
+Diavola ya no cuelga el juego (corregido en el repositorio, aún no está en ninguna versión publicada).
 
 Se pueden hacer sin el usuario:
 
