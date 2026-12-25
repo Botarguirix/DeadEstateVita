@@ -48,7 +48,7 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | Combates de jefe | 🖥️ | Las 48 salas de jefe aguantan unos 7.000 fotogramas cada una en PC (bot inmortal), sin cierres, cuelgues ni avisos. No prueba que se puedan ganar |
 | Tienda, jefes y otros pisos en la Vita | ✅ | Recorrido t76 sin cuelgues ni errores de GPU (saltando a cada sala): tienda 57-58 fps, jefes de los pisos 1 y 2 a 37-49, pisos 2 y 4 a 44-50, piso 3 a 59,9 con sus enemigos (18-30 con 20 añadidos). Sin jugarlos |
 | Jugar jefes, tienda, pisos 2 en adelante y Assignment Anya | ⬜ | Solo se ha entrado en sus salas, sin jugarlas |
-| Vídeos y secuencias | ⬜ | Ahora se omiten y el juego sigue |
+| Vídeos y secuencias | 🟡 | La intro se ha visto en la Vita a 60 fps; el sonido y los demás vídeos, sin comprobar. Sin los vídeos convertidos, se omiten y el juego sigue |
 | Menú MODS (L+R+SELECT) | ✅ | Fuente del texto (la original, cuatro del sistema de la Vita y 15 libres, más las `.ttf` de `ux0:data/deadestate/fuentes/`) e interruptores solo visuales: partículas, sangre, restos, luces, sombras y polvo. Visto en la Vita: el menú, Press Start 2P en partida y todo apagado a 60 fps (partida ligera). Todo apagado, la lógica es igual en las 281 huellas; sin tocar nada, el juego sale idéntico. Las del sistema: vistas la de remates en el menú y la negrita en partida. Publicado en la 0.2.0-alpha |
 | Paquete para otras personas (convertidor + VPK) | ✅ | Publicado como v0.2.0-alpha: VPK solo con el motor, probado en la Vita, y `deconv.exe`, probado solo en este PC. Nadie ajeno ha seguido la instalación |
 | Imagen de controles (`docs/controls.png`) | 🖥️ | Sale de `tools/make_controls.py`, con el mapeo del código y los botones por defecto del juego. Los controles no se han probado uno a uno a mano |
@@ -158,11 +158,11 @@ Partiendo de 43 fps, apagando en este orden: partículas +1, luces +2, sombras +
 
 **Vídeos (t97-t99):** `tools/videos.py` convierte los 17 a 640x368 (51 MB) y se reproducen con `sceAvPlayer`; la intro se ha visto en la Vita a 60 fps. El sonido y el resto de vídeos están sin comprobar. Para el decodificador, vitaGL deja libre la memoria contigua y 16 MB de la de vídeo.
 
-**Fallos del motor corregidos, presentes en la 0.2.2:** las máscaras de colisión se leían sin tener en cuenta que están recortadas a la caja (200 sprites chocaban con una forma deformada) y `instance_create_depth`/`layer` ignoraban las variables iniciales (28 llamadas, entre ellas los controladores de piso). Recorrido tras el arreglo: 1283 de 1284 salas.
+**Fallos del motor corregidos, presentes en la 0.2.2:** las máscaras de colisión se leían sin tener en cuenta que están recortadas a la caja (200 sprites chocaban con una forma deformada) y `instance_create_depth`/`layer` ignoraban las variables iniciales (28 llamadas, entre ellas los controladores de piso). Recorrido tras el arreglo: 1283 de 1284 salas; la que faltaba, `rmGallery`, se corrigió después (ver «Problemas conocidos»). La 0.2.3 pública coincide con la personal en las 281 huellas, imagen incluida, con los recortes apagados.
 
 ## Problemas conocidos
 
-- **Dos salas se atascan en PC al entrar de golpe:** `rmFloor4_Main54` (bucle de un enemigo que no encuentra salida de la pared) y `rmGallery` (un fotograma de más de 15 s o bucle). Sin saber si pasa jugando ni si es del motor.
+- **Galería congelada con el stick derecho, corregido en PC, sin probar en la Vita (24-12).** Empujarlo hacia arriba, a la izquierda o a la derecha dejaba el juego colgado para siempre; pasa también en la 0.2.2 y en la compilación t101. Es un fallo del propio juego: `input` guarda un número donde había una lista y la llamada siguiente no sale del bucle que la rellena. El motor la repone. 281 huellas iguales. `rmFloor4_Main54`, la otra sala que se atascaba, ya no lo hace desde el arreglo de las máscaras de colisión.
 - **Congelamiento sin causa conocida (versión pública, t40).** La imagen se quedó fija en una sala normal hacia el fotograma 2.400-2.650, con el registro cortado y sin aviso de bucle largo en los scripts. No se repitió en t39, t41 ni en 24 partidas de PC. No se sabe si afecta también a la versión con scripts en C++. Con un vigilante que anota dónde se para cada hilo se jugaron cinco partidas más (t42-t46) sin que volviera a pasar: una vez en ocho partidas de consola.
 - **Escenario en negro, corregido en la t33.** Con los recortes puestos, a veces solo se veía el HUD: la imagen final aplazada se perdía si se pedía mientras el HUD descansaba. En la partida de PC afectaba a 92 de 281 fotogramas comparados. Las comprobaciones no lo delataban porque daban por normales las diferencias de imagen de los recortes. No se sabe cuánto se veía en la Vita en las versiones anteriores.
 - `DE_TRAZA` (solo PC) altera la imagen del fotograma que traza: no usarla junto con `--shot`.
@@ -202,17 +202,13 @@ Recortes para llegar a 60 fps (`DE_COMPLETO=1` los apaga en PC):
 
 Cruz disparar/aceptar · Círculo saltar · Cuadrado o Select mapa · Triángulo o mitad derecha táctil reciclar · L saltar · R disparar · mitad izquierda táctil especial · Start pausa · cruceta y stick izquierdo mover · stick derecho apuntar. El táctil vale en la pantalla o en el panel trasero.
 
-## Decisiones pendientes
-
-- Vídeos: convertirlos (unos 334 MB) o dejarlos fuera.
-
 ## Próximos pasos
 
 Se pueden hacer sin el usuario:
 
 1. Jefes: 56-59 fps en los dos primeros pisos; faltan los demás pisos y los momentos con caídas a 49.
 2. Parones de 70-200 ms al empezar partida y al entrar en un piso (generación).
-3. `rmGallery` se atasca al entrar de golpe (desde el menú abre).
+3. Probar en la Vita la versión pública de la 0.2.3 con el arreglo de la galería (la t101 no lo lleva) y publicarla.
 4. Comprobar el sonido y los demás vídeos.
 
 Necesitan a una persona con la consola:

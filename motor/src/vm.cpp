@@ -314,6 +314,10 @@ Value execCode(int code, Obj* self, Obj* other, Value* args, int n) {
     Code& c = G.code[code]; if (!c.decoded) decode(c);
     if (gDepth > 400 || gSp < gStkLim || gLp > gLocEnd) { AVISO("[vm] desbordamiento en %s: %s\n", c.name, vmStack().c_str()); return Value::undef(); }
     if (!c.statics) { c.statics = newStruct(); ++c.statics->rc; }
+    // Fallo del juego: con el stick derecho, input(eje, 1) guarda un numero donde habia una lista y la llamada siguiente no sale nunca del bucle que
+    // la rellena (la galeria se congelaba). Se vuelve a poner como lista con ese mismo valor.
+    static const int inFijo = [] { auto it = G.codeByName.find("gml_Script_input"); return it == G.codeByName.end() ? -1 : it->second; }();
+    if (code == inFijo) { static const int nm[2] = {G.nid("rhPress"), G.nid("rvPress")}; for (int q : nm) { Value v = getVar(c.statics, q); if (v.isNum()) { Value l(newArr(1)); l.a->v[0] = v; setVar(c.statics, q, l); } } }
     gDepth++; c.calls++; gTrace.push_back(&c);
     if (gCadCode == -2) { auto it = G.codeByName.find("gml_Object_game_Draw_64"); gCadCode = it == G.codeByName.end() || std::getenv("DE_SINCADENA") ? -1 : it->second; }
     if (gTxtCode == -2) { auto b = [](const char* q) { auto it = G.codeByName.find(q); return it == G.codeByName.end() ? -1 : it->second; }; gTxtCode = b("gml_Script_drawTextExtOutlineThickness"); gHudCode = b("gml_Object_player_Draw_64"); gSangreCode = b("gml_Object_bloodController_Draw_0"); gPuertaCode = b("gml_Object_northPassage_Draw_0"); }
