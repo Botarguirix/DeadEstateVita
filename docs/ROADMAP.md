@@ -165,8 +165,9 @@ Partiendo de 43 fps, apagando en este orden: partículas +1, luces +2, sombras +
 
 ## Problemas conocidos
 
-- **Cierre brusco en partida (versión pública: t104, t107 y t109; seguramente también t40): causa encontrada, arreglo sin probar en la Vita. Bloquea la 0.2.3.** La imagen se queda fija y el registro se corta. Los tres volcados (24 y 25-12, `work/lee_volcado.py`) acaban al reservar o liberar memoria de vitaGL, con las cabeceras pisadas por un dibujo (blanco con contorno `#0D0B2D`). vitaGL marca una textura como usada al leerla, no al dibujar dentro de ella: al borrar una superficie recién pintada soltaba su memoria al momento y la GPU acababa de pintar sobre lo que ya era de otro. Ahora esas texturas se borran 5 fotogramas después. En PC, 281 huellas iguales.
+- **Cierre brusco en partida (versión pública: t104, t107 y t109; seguramente también t40): corregido (25-12).** La t110 y la t112, con el arreglo, terminan los 9.000 fotogramas sin volcados. La imagen se queda fija y el registro se corta. Los tres volcados (24 y 25-12, `work/lee_volcado.py`) acaban al reservar o liberar memoria de vitaGL, con las cabeceras pisadas por un dibujo (blanco con contorno `#0D0B2D`). vitaGL marca una textura como usada al leerla, no al dibujar dentro de ella: al borrar una superficie recién pintada soltaba su memoria al momento y la GPU acababa de pintar sobre lo que ya era de otro. Ahora esas texturas se borran 5 fotogramas después. En PC, 281 huellas iguales.
 - **Carrera de memoria en el sonido, corregida (24-12).** El hilo que descomprime escribía dos señales seguidas; si el mezclador pedía el trozo siguiente entre ambas, la voz se podía borrar mientras otro hilo la usaba. En PC, con 3 ms de pausa entre las dos, el código viejo revienta y el nuevo aguanta 750 sonidos. Era un fallo real, pero no la causa del cierre de arriba: las t107 y t109 ya llevaban este arreglo.
+- **Tope de 48 destinos de dibujo en partida (t110, piso 4), sin corregir.** Al menos 5 superficies de 19x11 y 24x11 fallaron en una sala; la t112 no tuvo ninguna. La limpieza de la galería solo cuenta las de un mismo fotograma y aquí se reparten entre varios. No cierra el juego, puede faltar algún dibujo pequeño.
 - **Galería sin agotar los destinos de dibujo, corregido y comprobado en la Vita (t108, 25-12).** Creaba unos 180 cuadros en un fotograma y la consola admite unos 48 destinos: a partir de ahí fallaban. Ahora se le hace a vitaGL soltar los usados cada 6 superficies nuevas. Entra en 1,5 s (antes 3,3), va a 59 fps (antes 52) y no hay errores gráficos.
 - **Galería congelada con el stick derecho, corregido y comprobado en la Vita (24-12, t105).** Empujarlo hacia arriba, a la izquierda o a la derecha dejaba el juego colgado para siempre; pasa también en la 0.2.2 y en la compilación t101. Es un fallo del propio juego: `input` guarda un número donde había una lista y la llamada siguiente no sale del bucle que la rellena. El motor la repone. 281 huellas iguales. `rmFloor4_Main54`, la otra sala que se atascaba, ya no lo hace desde el arreglo de las máscaras de colisión.
 - **Congelamiento sin causa conocida (versión pública, t40).** La imagen se quedó fija en una sala normal hacia el fotograma 2.400-2.650, con el registro cortado y sin aviso de bucle largo en los scripts. No se repitió en t39, t41 ni en 24 partidas de PC. No se sabe si afecta también a la versión con scripts en C++. Con un vigilante que anota dónde se para cada hilo se jugaron cinco partidas más (t42-t46) sin que volviera a pasar: una vez en ocho partidas de consola.
@@ -215,7 +216,7 @@ Se pueden hacer sin el usuario:
 
 1. Jefes: 56-59 fps en los dos primeros pisos; faltan los demás pisos y los momentos con caídas a 49.
 2. Parones de 70-200 ms al empezar partida y al entrar en un piso (generación): el coste está repartido en unas 7.000 llamadas a scripts pequeños, sin ninguna que destaque. Medir en la Vita lo que ahorra no copiar las salas.
-3. Probar en la Vita la versión pública de la 0.2.3 con el arreglo de la galería (la t101 no lo lleva) y publicarla.
+3. Corregir el tope de 48 destinos de dibujo en partida (visto en el piso 4).
 4. Comprobar el sonido y los demás vídeos.
 
 Necesitan a una persona con la consola:
@@ -223,4 +224,4 @@ Necesitan a una persona con la consola:
 5. Mirar la imagen, el HUD y los textos, y probar los controles uno a uno.
 6. Escuchar el sonido.
 7. Jugar una partida: jefes, tienda, guardar y continuar, Assignment Anya.
-8. El congelamiento visto una vez (t40): no se ha repetido. Los punteros colgantes corregidos en la 0.2.1 son un posible origen, sin demostrar.
+8. Confirmar con partidas largas que el cierre corregido el 25-12 (seguramente el de la t40) no vuelve.
