@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
-set(DE_VERSION "00.23")   # 0.2.3-alpha
+set(DE_VERSION "00.24")   # 0.2.4-alpha
 set(CORE src/data.cpp src/vm.cpp src/rt.cpp src/fn_core.cpp src/fn_inst.cpp src/fn_draw.cpp src/fn_part.cpp src/fn_sys.cpp src/gfx.cpp src/audio.cpp src/mods.cpp src/stbimpl.cpp)
 # scripts del juego pasados a C++: viven fuera del repo (reproducen codigo del juego). Sin ellos el motor usa el bytecode.
 set(NATIVAS ${CMAKE_SOURCE_DIR}/../work/nativo/nativas.cpp)

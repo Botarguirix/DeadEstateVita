@@ -43,6 +43,8 @@ void tris(int tex, int n, const float* xy, const float* uvPix, const uint32_t* b
 void line(float x1, float y1, float x2, float y2, uint32_t c1, uint32_t c2, float alpha, float width);
 void flush();
 extern long gRecortes; extern bool gSinZona, gZonaGeo; void shaderAlfaSimple(int prog); void mideGpu(bool on); void tiemposCola(unsigned& hilo, unsigned& gpu, unsigned& entrega); void arrancaCola(); void presenta(); void vaciaCola(); void esperasCola(long& esperas, long& ordenes);   // cola de OpenGL (glcola.h)
+extern int gFbosMax;
+int destinos(); int cambiosDestino();   // destinos de dibujo creados, y veces que una superficie se lo ha quitado a otra
 int limpiezas();   // veces que surfaceCreate ha tenido que vaciar los destinos jubilados
 void finishGpu();   // flush + glFinish (diagnostico save/gpudebug)
 extern bool gNoSelfCopy;   // diagnostico: save/sincopia

@@ -109,6 +109,7 @@ struct Tex {
     int div = 1;              // superficie: pixeles reales = tamano / div (capa de luces de Aquatic)
     // superficie: zona pintada desde que se borro a transparente, en pixeles de la superficie (solo si zona es verdadero). Fuera de ella todo tiene alfa 0
     bool zona = false; uint16_t zm[16] = {};   // rejilla de 16x16 casillas: un bit por casilla pintada
+    bool sup = false; uint64_t uso = 0;   // es una superficie (tenga o no destino ahora), y la ultima vez que se dibujo en ella
     GLuint fbo = 0;           // Momodora: superficie (render a textura); se muestrea invertida en vertical
 };
 struct Vtx { float x, y, u, v; uint8_t r, g, b, a; };
@@ -1148,7 +1149,7 @@ void quad(int tex, const float xy0[8], const float uvPix[8], const uint32_t c[4]
     if (!gRecOnly) bindBatch(tex, 6);
     if (dentro && !gZonaGeo) { std::memcpy(gLoteR, trozo, 16); gLoteZona = true; }
     float iw = 1.f / w, ih = 1.f / h;
-    Tex* st = tex <= -1000 ? find(tex) : nullptr; bool flip = st && st->fbo;
+    Tex* st = tex <= -1000 ? find(tex) : nullptr; bool flip = st && st->sup;
     // alfa a byte una sola vez (como mk: lround de a*255 con a en [0,1]; x + 0.5 en double es exacto para x >= 0)
     float a = std::max(0.f, std::min(1.f, alpha)); uint8_t ab = (uint8_t)(long)((double)(a * 255) + 0.5);
     Vtx v[4];
@@ -1276,7 +1277,7 @@ static void clearBound() {   // limpia a 0 el framebuffer enlazado, sin tijera n
 static void rebindCurrent() { Tex* cur = gTarget ? find(gTarget) : nullptr; glBindFramebuffer(GL_FRAMEBUFFER, cur ? cur->fbo : 0); }
 // vitaGL no destruye el destino de dibujo de un framebuffer reutilizado hasta unos fotogramas despues, y la consola admite unos 48 a la vez: la galeria
 // crea unos 180 cuadros en un solo fotograma y a partir de ahi fallaban. Cada pocos se espera a la GPU y se le hace vaciar su lista (4 turnos).
-static int gJubilados = 0, gLimpiezas = 0;
+static std::vector<uint64_t> gJubilados; static int gLimpiezas = 0;   // fotograma de cada destino jubilado
 #ifdef __vita__
 extern "C" SceUID gc_mutex[2];
 static void vaciaJubilados() {
@@ -1286,11 +1287,37 @@ static void vaciaJubilados() {
 static void vaciaJubilados() {}
 #endif
 int limpiezas() { return gLimpiezas; }
+// El juego deja superficies vivas sin liberarlas (las de enemigos muertos, los controladores de cada piso): en el piso 4 hay mas de 40, y con un destino
+// cada una se pasaba del tope de la consola. La imagen se conserva siempre; el destino solo lo tienen las usadas hace poco: al faltar, se le quita a la
+// que lleva mas tiempo sin dibujarse y lo recupera cuando se vuelve a dibujar en ella.
+int gFbosMax = 38, gCambios = 0; static uint64_t gUso = 0;
+int destinos() { return gFbosCreated; }
+int cambiosDestino() { return gCambios; }
+static GLuint daFbo(const Tex* para) {
+    if (gNoSurfPool) { GLuint f = 0; glGenFramebuffers(1, &f); gFbosCreated++; return f; }
+    if (gFbosCreated >= std::min(36, gFbosMax) && gBareFbo.empty() && !gFreeSurf.empty()) {   // sin framebuffers libres: el de la superficie guardada mas antigua
+        jubilaTex(gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
+    }
+    if (gFbosCreated >= gFbosMax && gBareFbo.empty()) {
+        Tex* v = nullptr;
+        for (auto& k : gDyn) { Tex& t = k.second; if (!t.fbo || &t == para || k.first == gTarget || (v && t.uso >= v->uso)) continue;
+            bool pila = false; for (auto& s : gTgtStack) pila |= s.target == k.first; if (!pila) v = &t; }
+        if (v) { gBareFbo.push_back(v->fbo); v->fbo = 0; gCambios++; }
+    }
+    if (gBareFbo.empty()) { GLuint f = 0; glGenFramebuffers(1, &f); gFbosCreated++; return f; }
+    while (!gJubilados.empty() && gJubilados.front() + 5 <= gFrame) gJubilados.erase(gJubilados.begin());
+    if (gJubilados.size() >= 6) { vaciaJubilados(); entierra(true); gJubilados.clear(); gLimpiezas++; }
+    gJubilados.push_back(gFrame); GLuint f = gBareFbo.back(); gBareFbo.pop_back(); return f;
+}
+static void enlaza(Tex& t) {   // enlaza el destino de la superficie; si se lo quitaron, le da otro
+    t.uso = ++gUso; if (t.fbo) { glBindFramebuffer(GL_FRAMEBUFFER, t.fbo); return; }
+    t.fbo = daFbo(&t); glBindFramebuffer(GL_FRAMEBUFFER, t.fbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.id, 0);
+}
 int surfaceCreate(int w, int h) {
     if (w <= 0 || h <= 0) return -1;
     flush();
     const int dv = std::max(1, gSurfDiv), rw = ladoReal(w, dv), rh = ladoReal(h, dv);
-    Tex t; t.w = w; t.h = h; t.div = dv; t.linear = dv > 1; t.loaded = true; t.bytes = (size_t)rw * rh * 4; t.filt = GL_NEAREST; t.wrap = GL_CLAMP_TO_EDGE;
+    Tex t; t.sup = true; t.uso = ++gUso; t.w = w; t.h = h; t.div = dv; t.linear = dv > 1; t.loaded = true; t.bytes = (size_t)rw * rh * 4; t.filt = GL_NEAREST; t.wrap = GL_CLAMP_TO_EDGE;
     if (!gNoSurfPool) for (size_t k = 0; k < gFreeSurf.size(); k++) if (gFreeSurf[k].w == w && gFreeSurf[k].h == h && gFreeSurf[k].div == dv) {
         t.id = gFreeSurf[k].id; t.fbo = gFreeSurf[k].fbo; gFreeSurf.erase(gFreeSurf.begin() + k); zonaVacia(t);
         glBindTexture(GL_TEXTURE_2D, t.id); texParams(t.id);
@@ -1301,11 +1328,7 @@ int surfaceCreate(int w, int h) {
     glGenTextures(1, &t.id); glBindTexture(GL_TEXTURE_2D, t.id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rw, rh, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     texParams(t.id);
-    if (!gNoSurfPool && gFbosCreated >= 36 && gBareFbo.empty() && !gFreeSurf.empty()) {   // sin framebuffers libres: el de la superficie guardada mas antigua
-        jubilaTex(gFreeSurf.front().id); gBareFbo.push_back(gFreeSurf.front().fbo); gFreeSurf.erase(gFreeSurf.begin());
-    }
-    if (!gNoSurfPool && !gBareFbo.empty()) { if (gJubilados >= 6) { vaciaJubilados(); entierra(true); gJubilados = 0; gLimpiezas++; } gJubilados++; t.fbo = gBareFbo.back(); gBareFbo.pop_back(); }
-    else { glGenFramebuffers(1, &t.fbo); gFbosCreated++; }
+    t.fbo = daFbo(nullptr);
     glBindFramebuffer(GL_FRAMEBUFFER, t.fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.id, 0);
     GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
@@ -1325,14 +1348,15 @@ int imagenViva(int h, const unsigned char* rgba, int w, int hh) {
     it->second.w = w; it->second.h = hh; glBindTexture(GL_TEXTURE_2D, it->second.id); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, hh, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     return h;
 }
-bool surfaceExists(int h) { auto it = gDyn.find(h); return it != gDyn.end() && (it->second.fbo || it->second.viva); }
-bool surfaceSize(int h, int& w, int& hh) { auto it = gDyn.find(h); if (it == gDyn.end() || (!it->second.fbo && !it->second.viva)) return false; w = it->second.w; hh = it->second.h; return true; }
+bool surfaceExists(int h) { auto it = gDyn.find(h); return it != gDyn.end() && (it->second.sup || it->second.viva); }
+bool surfaceSize(int h, int& w, int& hh) { auto it = gDyn.find(h); if (it == gDyn.end() || (!it->second.sup && !it->second.viva)) return false; w = it->second.w; hh = it->second.h; return true; }
 // superficies de reserva: crear una cuesta unos 10 ms en la Vita, asi que se hacen en el arranque
 void preparaSup(int w, int h, int n) { std::vector<int> v; for (int k = 0; k < n; k++) v.push_back(surfaceCreate(w, h)); for (int q : v) surfaceFree(q); }
 int supVivas() { return (int)gDyn.size(); }
 void surfaceFree(int h) {
-    auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return;
+    auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.sup) return;
     flush();
+    if (!it->second.fbo) { jubilaTex(it->second.id); gDyn.erase(it); return; }   // sin destino ahora: solo queda la imagen
     if (gNoSurfPool) { glDeleteFramebuffers(1, &it->second.fbo); glDeleteTextures(1, &it->second.id); gDyn.erase(it); return; }
     gFreeSurf.push_back({it->second.w, it->second.h, it->second.div, it->second.id, it->second.fbo});
     if (gFreeSurf.size() > kFreeSurfMax) {   // la mas antigua suelta su textura (memoria) y guarda solo el framebuffer
@@ -1341,12 +1365,12 @@ void surfaceFree(int h) {
     gDyn.erase(it);
 }
 bool surfaceSetTarget(int h) {
-    auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return false;
+    auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.sup) return false;
     flush();
     bool sc = gScOn;
     gTgtStack.push_back({gTarget, gTW, gTH, gTLW, gTLH, gCam, sc});
     gTarget = h; gTLW = it->second.w; gTLH = it->second.h; { const int dv = it->second.div; gTW = ladoReal(gTLW, dv); gTH = ladoReal(gTLH, dv); }
-    glBindFramebuffer(GL_FRAMEBUFFER, it->second.fbo);
+    enlaza(it->second);
     setCamera(0, 0, gTLW, gTLH, 0, 0, gTLW, gTLH, 0);   // GMS: proyeccion al tamano de la superficie, sin vistas
     return true;
 }
@@ -1559,11 +1583,11 @@ void clearAlpha(uint32_t c, float a) {
     if (gTarget) if (Tex* t = find(gTarget)) { if (a <= 0 && !gScOn && gMask[3]) zonaVacia(*t); else if (a > 0) t->zona = false; }
 }
 bool surfaceRead(int h, int x, int y, int w, int hh, std::vector<unsigned char>& px) {
-    auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo || w <= 0 || hh <= 0) return false;
+    auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.sup || w <= 0 || hh <= 0) return false;
     flush(); px.assign((size_t)w * hh * 4, 0);
     int x0 = std::max(0, x), y0 = std::max(0, y), x1 = std::min(it->second.w, x + w), y1 = std::min(it->second.h, y + hh); if (x0 >= x1 || y0 >= y1) return true;
     std::vector<unsigned char> t((size_t)(x1 - x0) * (y1 - y0) * 4);
-    glBindFramebuffer(GL_FRAMEBUFFER, it->second.fbo); glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    enlaza(it->second); glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(x0, it->second.h - y1, x1 - x0, y1 - y0, GL_RGBA, GL_UNSIGNED_BYTE, t.data());
     Tex* cur = gTarget ? find(gTarget) : nullptr; glBindFramebuffer(GL_FRAMEBUFFER, cur ? cur->fbo : 0);
     size_t row = (size_t)(x1 - x0) * 4; for (int k = 0; k < y1 - y0; k++) std::memcpy(&px[((size_t)(y0 - y + k) * w + (x0 - x)) * 4], &t[(size_t)(y1 - y0 - 1 - k) * row], row);
@@ -1575,11 +1599,11 @@ void surfaceReplace(int h, int w, int hh) {
     std::swap(gDyn[h], gDyn[n]); surfaceFree(n);
 }
 uint32_t surfaceGetPixel(int h, int x, int y) {
-    auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.fbo) return 0;
+    auto it = gDyn.find(h); if (it == gDyn.end() || !it->second.sup) return 0;
     if (x < 0 || y < 0 || x >= it->second.w || y >= it->second.h) return 0;
     flush();
     unsigned char px[4] = {0, 0, 0, 0};
-    glBindFramebuffer(GL_FRAMEBUFFER, it->second.fbo);
+    enlaza(it->second);
     glReadPixels(x, it->second.h - 1 - y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
     Tex* cur = gTarget ? find(gTarget) : nullptr;
     glBindFramebuffer(GL_FRAMEBUFFER, cur ? cur->fbo : 0);
@@ -1594,7 +1618,7 @@ void endFrame() {
         std::string l; for (auto& k : gTexVerts) { Tex* t = k.first >= 0 ? find(k.first) : nullptr; char b[48]; std::snprintf(b, sizeof b, " %d:%ld(id%u)", k.first, k.second, t ? t->id : 0u); l += b; if (l.size() > 420) break; }
         gfxLog("[texframe] %llu:%s\n", (unsigned long long)gFrame, l.c_str()); gTexVerts.clear();
     }
-    gInFrame = false; gJubilados = 0; entierra(false);
+    gInFrame = false; entierra(false);
     gSyncDraw = false;
     recorte(false);
 #ifndef __vita__
