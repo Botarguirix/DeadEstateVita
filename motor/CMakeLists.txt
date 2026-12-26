@@ -45,6 +45,9 @@ else()
         SceKernelDmacMgr_stub SceCommonDialog_stub SceGxm_stub SceDisplay_stub SceSysmodule_stub SceAvPlayer_stub SceAppMgr_stub SceCtrl_stub ScePvf_stub SceTouch_stub SceAudio_stub ScePower_stub SceRtc_stub SceLibKernel_stub SceIofilemgr_stub pthread m c)
     vita_create_self(eboot.bin devita UNSAFE)
     set(A ${CMAKE_SOURCE_DIR}/vita/sce_sys)
+    if(EXISTS ${A}_personal/icon0.png)   # arte del usuario: no esta en git, el VPK publico lleva el dibujado por tools/make_livearea.py
+        set(A ${A}_personal)
+    endif()
     set(L livearea/contents)
     set(FUENTES)   # letras libres del menu MODS (SIL OFL), con sus avisos
     file(GLOB TTFS ${CMAKE_CURRENT_SOURCE_DIR}/vita/fuentes/*.ttf)
@@ -53,5 +56,5 @@ else()
         list(APPEND FUENTES FILE ${F} fuentes/${N})
     endforeach()
     vita_create_vpk(devita.vpk ${VITA_TITLEID} eboot.bin VERSION ${DE_VERSION} NAME ${VITA_APP_NAME} FILE ${A}/icon0.png sce_sys/icon0.png FILE ${A}/pic0.png sce_sys/pic0.png FILE ${CMAKE_CURRENT_SOURCE_DIR}/vita_calientes.txt calientes.txt
-        FILE ${A}/${L}/bg.png sce_sys/${L}/bg.png FILE ${A}/${L}/startup.png sce_sys/${L}/startup.png FILE ${A}/${L}/template.xml sce_sys/${L}/template.xml ${FUENTES})
+        FILE ${A}/${L}/bg.png sce_sys/${L}/bg.png FILE ${A}/${L}/startup.png sce_sys/${L}/startup.png FILE ${CMAKE_SOURCE_DIR}/vita/sce_sys/${L}/template.xml sce_sys/${L}/template.xml ${FUENTES})
 endif()

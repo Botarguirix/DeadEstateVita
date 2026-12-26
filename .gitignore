@@ -4,7 +4,7 @@ work/
 /decomp/
 /extracted/
 # Icono y LiveArea con arte del juego (tools/make_livearea_personal.py): solo el VPK personal
-runner/vita/sce_sys_personal/
+motor/vita/sce_sys_personal/
 # Builds, paquetes y binarios
 build/
 **/build*/
