@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.2.5-alpha
+# Dead Estate PSVITA v0.2.6-alpha
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,15 +12,14 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- **Diavola ya no cuelga el juego.** Se congelaba al lanzar las estrellas y otra vez al empezar su segunda fase. Ahora se puede pelear con ella en las dos.
-- **La pelea contra Leviathan pasa de 6 a 32-43 fps.** Su fondo animado no se calcula mientras no se ve; cuando se ve, va a media resolución y sin desenfoque.
-- **Probados en la Vita los pisos 3, 5 y 6 y los jefes que faltaban**, con recorridos automáticos.
+- **El personaje ya no se mueve solo con palancas gastadas o descentradas.** El juego pide ignorar los movimientos de palanca por debajo del 40 %, pero el motor solo ignoraba el 15 %.
+- Ahora se respeta el margen de la opción «Stick deadzones» de los ajustes del juego, que antes no hacía nada.
 
-Si ya tienes la 0.2.3 o la 0.2.4, basta con instalar el VPK encima: los datos convertidos valen igual. Si vienes de una versión anterior, mira también las [notas de la 0.2.3](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.3-alpha).
+Si ya tienes la 0.2.3 o posterior, basta con instalar el VPK encima: los datos convertidos valen igual. Si vienes de una versión anterior, mira también las [notas de la 0.2.3](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.3-alpha). Los arreglos de Diavola y Leviathan llegaron en la [0.2.5](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.5-alpha).
 
 ## Estado medido
 
-Vita a 444 MHz (GPU a 222), 25-12-2026. Recorridos automáticos con jugador inmortal, saltando de sala en sala, sin cierres ni errores gráficos. Leviathan, Diavola y el jefe final del piso 5 se midieron con el código de esta versión; el resto, con la 0.2.4 o anteriores:
+Vita a 444 MHz (GPU a 222), 25-12-2026. Recorridos automáticos con jugador inmortal, saltando de sala en sala, sin cierres ni errores gráficos. Leviathan, Diavola y el jefe final del piso 5 se midieron con el código de la 0.2.5; el resto, con la 0.2.4 o anteriores. La 0.2.6 solo cambia la lectura de las palancas:
 
 | Zona | fps |
 |---|---|
@@ -57,5 +56,5 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `devita.vpk`: `75b958a885c35ab3c3505bd2d932044e93f722d87483fcce382b715289e3f8dd`
+- `devita.vpk`: `e829b41e32db181b4fa7b2981a21900e5088a464d7c1658575d15bf015cf2a67`
 - `deconv.exe`: `6c2f36c6b061362de68fc2fac8feaccbc7513f5629beff858ba1e20b65c314e1`
