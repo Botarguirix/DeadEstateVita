@@ -10,7 +10,7 @@
 
 Port nativo no oficial de Dead Estate para PS Vita, **en desarrollo**. Usa un motor propio (no es un emulador) que interpreta los datos de tu copia legal de Steam.
 
-**Versión 0.2.4-alpha** · Title ID `DEST00001` · Estado: arranca y se juegan las primeras salas en una Vita real. La versión publicada va a **47-53 fps** en el piso 1, **37-43** en los pisos 2 y 4, y 33-49 en los jefes; una compilación personal con atajos derivados del juego, que no se publican, llega a 58-60. El cierre en partida de versiones anteriores está corregido (comprobado con dos recorridos automáticos). Jefes, tienda, guardado y el resto de pisos están sin probar. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
+**Versión 0.2.5-alpha** · Title ID `DEST00001` · Estado: los seis pisos y sus jefes corren en una Vita real, comprobado con recorridos automáticos; nadie ha jugado una partida entera a mano. La versión publicada va a **47-53 fps** en el piso 1, **37-51** en los demás y 31-60 en los jefes; una compilación personal con atajos derivados del juego, que no se publican, llega a 58-60. El cierre en partida de versiones anteriores está corregido (comprobado con dos recorridos automáticos). Guardar y continuar está sin probar en la consola. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### 🤖 Proyecto 100 % "vibecoded"
 
@@ -85,7 +85,7 @@ Dead Estate y sus autores · [VitaSDK](https://vitasdk.org) · [vitaGL](https://
 
 Unofficial native PS Vita port of Dead Estate, **work in progress**. It uses its own engine (not an emulator) to interpret the data from your legal Steam copy.
 
-**Version 0.2.4-alpha.** The first rooms are playable on a real Vita. The released build runs at **47-53 fps** on floor 1, **37-43** on floors 2 and 4, and 33-49 against bosses; a personal build with game-derived shortcuts, which are not distributed, reaches 58-60. The mid-game crash of earlier versions is fixed (checked with two automated runs). Sound is not yet checked by ear; bosses, shop, saving and other floors are untested.
+**Version 0.2.5-alpha.** All six floors and their bosses run on a real Vita, checked with automated runs; nobody has played a whole run by hand yet. The released build runs at **47-53 fps** on floor 1, **37-51** on the others, and 31-60 against bosses; a personal build with game-derived shortcuts, which are not distributed, reaches 58-60. The mid-game crash of earlier versions is fixed (checked with two automated runs). Sound is not yet checked by ear; saving and continuing is untested on the console.
 
 **Install:** download `devita.vpk` and `deconv.exe` from Releases, run `deconv.exe "<Dead Estate folder>" datos` on your PC, copy `datos` to `ux0:data/deadestate/datos/`, then install the VPK with VitaShell. Videos are optional (about 51 MB): `python -I tools/videos.py "<Dead Estate folder>" videos` and copy `videos` to `ux0:data/deadestate/videos/`.
 
