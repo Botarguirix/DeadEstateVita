@@ -231,7 +231,7 @@ static bool entradaDirecta(const Value* a, int n, Value& r) {
     auto uno = [&](const Value& v) -> int {   // 0 libre, 1 respuesta en r, -1 no se sabe
         if (v.t != V_REAL) return -1; const int k = (int)v.r; if (k != v.r) return -1;
         if (k >= 32769 && k <= 32784) { const int b = k - 32769; if (t == 0 ? G.in.gp[b] : t == 1 ? G.in.gpP[b] : G.in.gpR[b]) { r = Value(true); return 1; } return 0; }
-        if (k >= -135 && k <= -128) { static const int eje[8] = {1, 0, 1, 0, 3, 2, 3, 2}; const int q = -128 - k; const double e = G.in.ax[eje[q]], p = (q & 2) ? e : -e; if (t == 0) { if (p > 1e-5) { r = Value(p); return 1; } return p > 0 ? -1 : 0; } if (t == 1) return p > 0.69 ? -1 : 0; return 0; }
+        if (k >= -135 && k <= -128) { static const int eje[8] = {1, 0, 1, 0, 3, 2, 3, 2}; const int q = -128 - k; const double e = G.in.eje(eje[q]), p = (q & 2) ? e : -e; if (t == 0) { if (p > 1e-5) { r = Value(p); return 1; } return p > 0 ? -1 : 0; } if (t == 1) return p > 0.69 ? -1 : 0; return 0; }
         if (k >= 1 && k <= 3) return !G.in.mb[k] && !G.in.mbP[k] && !G.in.mbR[k] && !G.in.mb[0] && !G.in.mbP[0] && !G.in.mbR[0] ? 0 : -1;
         if (k == -38 || k == -39) return G.in.wheel == 0 ? 0 : -1;
         return k >= 6 && k < 256 && !G.in.key[k] && !G.in.keyP[k] && !G.in.keyR[k] ? 0 : -1;

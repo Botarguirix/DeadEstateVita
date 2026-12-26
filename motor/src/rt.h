@@ -72,7 +72,7 @@ template <class T> struct Pool { std::vector<std::unique_ptr<T>> v; T* get(int i
     int add(T* p) { for (size_t k = 0; k < v.size(); k++) if (!v[k]) { v[k].reset(p); return (int)k; } v.emplace_back(p); return (int)v.size() - 1; } void del(int i) { if (get(i)) v[i].reset(); } };
 
 struct Input { bool key[256] = {}, keyP[256] = {}, keyR[256] = {}; bool mb[4] = {}, mbP[4] = {}, mbR[4] = {}; int wheel = 0; double mx = 0, my = 0;   // mx, my: ventana
-    bool pad = false, gp[16] = {}, gpP[16] = {}, gpR[16] = {}; float ax[4] = {}; int lastKey = 0; std::string lastChar, text; };
+    bool pad = false, gp[16] = {}, gpP[16] = {}, gpR[16] = {}; float ax[4] = {}, margen = 0; float eje(int k) const { float o = k < 2 ? 0.f : ax[k ^ 1]; return ax[k] * ax[k] + o * o < margen * margen ? 0.f : ax[k]; } /* margen: "Stick deadzones" del juego; en la derecha cuenta la inclinacion total, para apuntar sin saltos */ int lastKey = 0; std::string lastChar, text; };
 struct Cfg { std::string data, save; int w = 960, h = 540; int64_t seed = -1; bool verbose = false; };
 
 struct Game {

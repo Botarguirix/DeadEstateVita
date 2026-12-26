@@ -290,11 +290,11 @@ FN(gamepad_get_device_count) { return Value(4); }
 FN(gamepad_is_connected) { return Value(I(0) == 0 && G.in.pad); }
 FN(gamepad_get_description) { return Value(I(0) == 0 && G.in.pad ? "PS Vita" : ""); }
 FN(gamepad_get_mapping) { return Value(""); }
-FN(gamepad_set_axis_deadzone) { return Value(); }
+FN(gamepad_set_axis_deadzone) { if (I(0) == 0) { float m = (float)std::max(0.0, std::min(1.0, N(1))); if (m != G.in.margen) logf("[mando] margen de las palancas: %.2f\n", m); G.in.margen = m; } return Value(); }
 FN(gamepad_set_vibration) { return Value(); }
 FN(gamepad_set_color) { return Value(); }
 FN(gamepad_button_check) { int b = gp(a, n); return Value(b >= 0 && G.in.gp[b]); }
 FN(gamepad_button_check_pressed) { int b = gp(a, n); return Value(b >= 0 && G.in.gpP[b]); }
 FN(gamepad_button_check_released) { int b = gp(a, n); return Value(b >= 0 && G.in.gpR[b]); }
 FN(gamepad_button_value) { int b = gp(a, n); return Value(b >= 0 && G.in.gp[b] ? 1 : 0); }
-FN(gamepad_axis_value) { int k = I(1) - 32785; return Value(I(0) == 0 && G.in.pad && k >= 0 && k < 4 ? (double)G.in.ax[k] : 0.0); }
+FN(gamepad_axis_value) { int k = I(1) - 32785; return Value(I(0) == 0 && G.in.pad && k >= 0 && k < 4 ? (double)G.in.eje(k) : 0.0); }
