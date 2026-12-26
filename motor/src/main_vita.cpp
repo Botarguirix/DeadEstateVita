@@ -1,6 +1,6 @@
 // Plataforma PS Vita: vitaGL, SceCtrl, SceTouch y SceAudioOut (piezas de los ports anteriores de _VitaComun).
 //   ux0:data/deadestate/datos/  game.dat, tex/, audio/   (los genera deconv en el PC a partir de tu copia de Steam)
-//   ux0:data/deadestate/save/   partidas, dead.log, boot.txt y archivos de prueba (guion.txt)
+//   ux0:data/deadestate/save/   partidas, dead.log y boot.txt (el paquete de pruebas usa save_pruebas/, con guion.txt)
 // Mando del juego: Cruz, Circulo, Cuadrado y Triangulo = caras; L y R = gatillos (L2/R2); Select y Start.
 // Pantalla tactil o panel trasero: mitad izquierda = L1 (especial), mitad derecha = R1 (reciclar).
 #include "video.h"
@@ -9,7 +9,9 @@
 #include "mods.h"
 #include <psp2/kernel/sysmem.h>
 #include <psp2/pvf.h>
+#ifdef DE_PRUEBAS
 #include "bot.h"
+#endif
 #include "gfx.h"
 extern bool gNat; void natOut(int); extern bool gProf; extern std::unordered_map<int, std::pair<double, int>> gProfT;
 #include <malloc.h>
@@ -29,6 +31,11 @@ unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;   // GML anidado
 extern "C" int sceAppMgrGrowMemory(unsigned int size, int killMiniApps);   // lo habilita el plugin DMR
 void logFlush();
 static const char* kRoot = "ux0:data/deadestate";
+#ifdef DE_PRUEBAS   // paquete de pruebas (cmake -DDE_PRUEBAS=ON): guiones y partidas en su propia carpeta; el paquete para jugar no lleva nada automatico
+#define SAVE "/save_pruebas"
+#else
+#define SAVE "/save"
+#endif
 
 // fopen no es seguro entre hilos en este SDK (__sfp sin candado): --wrap=__sfp
 static SceKernelLwMutexWork gSfpMx; static bool gSfpOk = false;
@@ -67,7 +74,7 @@ int __wrap_sceGxmEndScene(SceGxmContext* c, const SceGxmNotification* v, const S
 }
 
 static uint64_t gBootT0 = 0;
-static void bootMark(const char* s) { uint64_t t = sceKernelGetProcessTimeWide(); if (!gBootT0) gBootT0 = t; char b[96]; int n = std::snprintf(b, sizeof b, "%s %u ms\n", s, (unsigned)((t - gBootT0) / 1000)); SceUID f = sceIoOpen("ux0:data/deadestate/save/boot.txt", SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0666); if (f >= 0) { sceIoWrite(f, b, n); sceIoClose(f); } }
+static void bootMark(const char* s) { uint64_t t = sceKernelGetProcessTimeWide(); if (!gBootT0) gBootT0 = t; char b[96]; int n = std::snprintf(b, sizeof b, "%s %u ms\n", s, (unsigned)((t - gBootT0) / 1000)); SceUID f = sceIoOpen("ux0:data/deadestate" SAVE "/boot.txt", SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0666); if (f >= 0) { sceIoWrite(f, b, n); sceIoClose(f); } }
 
 // ---- sonido: un hilo mezcla por adelantado y otro solo entrega
 static const int kGrain = 1024, kBloques = 5; static int16_t gSon[kBloques][kGrain * 2]; static SceUID gLibre = -1, gListo = -1; static volatile unsigned gCortes = 0, gMezclaMax = 0;
@@ -129,7 +136,7 @@ static int gArm = 0;
 static void relojes() { if (scePowerSetArmClockFrequency(500) < 0) scePowerSetArmClockFrequency(444); scePowerSetBusClockFrequency(222); scePowerSetGpuClockFrequency(222); scePowerSetGpuXbarClockFrequency(166); gArm = scePowerGetArmClockFrequency(); }
 
 int main() {
-    sceIoMkdir("ux0:data", 0777); sceIoMkdir(kRoot, 0777); std::string root = kRoot, save = root + "/save"; sceIoMkdir(save.c_str(), 0777);
+    sceIoMkdir("ux0:data", 0777); sceIoMkdir(kRoot, 0777); std::string root = kRoot, save = root + SAVE; sceIoMkdir(save.c_str(), 0777);
     { SceUID f = sceIoOpen((save + "/boot.txt").c_str(), SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0666); if (f >= 0) sceIoClose(f); } bootMark("main");
     { uint32_t f; __asm__ volatile("vmrs %0, fpscr" : "=r"(f)); f &= ~((1u << 24) | (1u << 25)); __asm__ volatile("vmsr fpscr, %0" :: "r"(f)); }   // IEEE completo, como en PC
     relojes(); int extra = 0; for (int mb = 128; mb >= 16; mb /= 2) if (sceAppMgrGrowMemory((unsigned)mb << 20, 1) >= 0) { extra = mb; break; }
@@ -145,7 +152,9 @@ int main() {
     extern std::unordered_map<int, bool> gShOff; extern bool gSinCadena; struct Od { int f; std::string q, n; }; std::vector<Od> ods;   // "sinshader FRAME NOMBRE", "sinobj FRAME OBJETO", "conshaders FRAME x", "eje FRAME EJE:VALOR" (15 fotogramas, de -100 a 100)
     // Pruebas: save/guion.txt con lineas "pad FRAME BOTON DURACION", "bot FRAME", "semilla N", "fin FRAME", "rapido FRAME" (sin dibujar hasta ahi)
     struct Ev { int f, k; bool on; }; std::vector<Ev> evs; int mideF = -1, sinHilo = 0, bot = -1, fin = -1, rapido = 0; bool guion = false;
+#ifdef DE_PRUEBAS
     if (FILE* f = std::fopen((save + "/guion.txt").c_str(), "r")) { char l[128]; while (std::fgets(l, sizeof l, f)) { int a = 0, b = 0, c = 0; if (std::sscanf(l, "pad %d %d %d", &a, &b, &c) == 3) { evs.push_back({a, b & 15, true}); evs.push_back({a + c, b & 15, false}); } else if (char q[32], nm[64]; std::sscanf(l, "%31s %d %63s", q, &a, nm) == 3) ods.push_back({a, q, nm}); else if (std::sscanf(l, "rapido %d", &a) == 1) rapido = a; else if (std::sscanf(l, "perfil %d", &a) == 1) gProf = gfx::gCrono = a; else if (std::sscanf(l, "nativas %d", &a) == 1) gNat = a; else if (std::sscanf(l, "midegpu %d", &a) == 1) gfx::mideGpu(a); else if (std::sscanf(l, "sinhilogl %d", &a) == 1) sinHilo = a; else if (std::sscanf(l, "sinculling %d", &a) == 1) gfx::gSinCulling = a; else if (std::sscanf(l, "bot %d", &a) == 1) bot = a; else if (std::sscanf(l, "semilla %d", &a) == 1) G.cfg.seed = a; else if (std::sscanf(l, "fin %d", &a) == 1) fin = a; } std::fclose(f); guion = true; logf("[vita] guion de pruebas: %d pulsaciones, bot %d, fin %d\n", (int)evs.size() / 2, bot, fin); }
+#endif
     if (!sinHilo) gfx::arrancaCola(); logf("[gfx] OpenGL en %s\n", sinHilo ? "el hilo del juego" : "su propio hilo");
     gPrincipal = sceKernelGetThreadId(); hilo("de_vigila", vigilante, 0x10000100, 0);
     sceIoMkdir((root + "/fuentes").c_str(), 0777); mods::sistema(letraSistema); mods::init({"app0:/fuentes", root + "/fuentes"}, save + "/mods.ini");
@@ -159,9 +168,11 @@ int main() {
         bool gp[16] = {!!(b & SCE_CTRL_CROSS), !!(b & SCE_CTRL_CIRCLE), !!(b & SCE_CTRL_SQUARE), !!(b & SCE_CTRL_TRIANGLE), false, false, !!(b & (SCE_CTRL_LTRIGGER | SCE_CTRL_L1)), !!(b & (SCE_CTRL_RTRIGGER | SCE_CTRL_R1)), !!(b & SCE_CTRL_SELECT), !!(b & SCE_CTRL_START), false, false, !!(b & SCE_CTRL_UP), !!(b & SCE_CTRL_DOWN), !!(b & SCE_CTRL_LEFT), !!(b & SCE_CTRL_RIGHT)};
         for (int port : {SCE_TOUCH_PORT_FRONT, SCE_TOUCH_PORT_BACK}) { SceTouchData t{}; if (sceTouchPeek(port, &t, 1) > 0) for (unsigned k = 0; k < t.reportNum; k++) gp[t.report[k].x < 960 ? 4 : 5] = true; }
         auto ax = [](uint8_t v) { float q = (v - 128) / 127.f; return std::fabs(q) < 0.15f ? 0.f : std::max(-1.f, std::min(1.f, q)); }; G.in.ax[0] = ax(p.lx); G.in.ax[1] = ax(p.ly); G.in.ax[2] = ax(p.rx); G.in.ax[3] = ax(p.ry);
+#ifdef DE_PRUEBAS
         if (guion) { for (auto& e : evs) if (e.f == f) ev[e.k] = e.on; for (int k = 0; k < 16; k++) gp[k] |= ev[k]; for (auto& o : ods) if (int k, v; o.q == "eje" && f >= o.f && f < o.f + 15 && std::sscanf(o.n.c_str(), "%d:%d", &k, &v) == 2) G.in.ax[k & 3] = v / 100.f; if (bot >= 0 && f >= bot) botStep(f, gp); }
         { extern void pruebaCrea(const std::string&, int); extern void pruebaVida(); static bool vida = false; for (auto& o : ods) if (o.f == f) { if (o.q == "inmortal") vida = true; else if (o.q.compare(0, 4, "crea") == 0) pruebaCrea(o.n, std::max(1, std::atoi(o.q.c_str() + 4))); } if (vida) pruebaVida(); }
         for (auto& o : ods) if (o.f == f) { logf("[guion] f%d %s %s\n", f, o.q.c_str(), o.n.c_str()); auto it = G.assetIdx.find(o.n); if (o.q == "pelicula") { auto k = G.codeByName.find("gml_Script_playVideo"); if (k != G.codeByName.end() && !G.insts.empty()) { Value arg(o.n); execCode(k->second, G.insts[0], G.insts[0], &arg, 1); } else logf("[guion] sin playVideo\n"); } else if (o.q == "apaga") mods::pon(std::atoi(o.n.c_str()), false); else if (o.q == "conshaders") gShOff.clear(); else if (o.q == "sinzona") gfx::gSinZona = true; else if (o.q == "conzona") gfx::gSinZona = false; else if (o.q == "pon") { extern void pruebaPon(const std::string&); pruebaPon(o.n); } else if (o.q == "destinos") gfx::gFbosMax = std::max(4, std::atoi(o.n.c_str())); else if (o.q == "escenas") mideF = f; else if (o.q == "sincadena") gSinCadena = true; else if (o.q == "concadena") gSinCadena = false; else if (o.q == "eje") {} else if (it == G.assetIdx.end()) logf("[guion] no existe %s\n", o.n.c_str()); else if (o.q == "ve") G.gotoRoom(it->second); else if (o.q == "sinshader") gShOff[it->second] = true; else if (o.q == "sinobj") for (Inst* i : G.insts) if (G.isA(i->object, it->second)) i->visible = false; }
+#endif
         const bool menu = mods::entrada(gp); if (menu) for (float& v : G.in.ax) v = 0;
         for (int k = 0; k < 16; k++) { G.in.gpP[k] = gp[k] && !G.in.gp[k]; G.in.gpR[k] = !gp[k] && G.in.gp[k]; G.in.gp[k] = gp[k]; }
         if (mideF == f) { gfx::vaciaCola(); gEscN = 0; gMideEsc = true; }
