@@ -177,7 +177,7 @@ void dibuja(int w, int h) {
     }
     rect(46, 440, 868, 1, 0x806050, 1);
     if (gFuente) { texto(gFuente, 18, 60, 452, "¿Quién dispara? ¡Dead Estate! ÁÉÍÓÚ ñ 0123456789", 0xFFFFFF); texto(gFuente, 18, 60, 478, "HEALTH  WEAPON  MONEY  $88  MAP", 0xFFFFFF); }
-    texto(f, 16, 60, 510, "Izquierda / derecha cambia · Cuadrado / Square: letra original · O o L+R+SELECT vuelve", 0xA09890);
+    texto(f, 16, 60, 510, "< > cambia / change · Cuadrado / Square: original · O vuelve / back", 0xA09890);
 }
 
 bool letra(uint32_t c, int alto, Letra& l) {
