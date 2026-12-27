@@ -148,8 +148,9 @@ bool entrada(bool* gp) {
         if (p[12]) gFila = (gFila + kFilas - 1) % kFilas;
         if (p[13]) gFila = (gFila + 1) % kFilas;
         const int d = p[14] ? -1 : (p[15] || p[0]) ? 1 : 0;
-        if (d && gFila == 0) {
-            const int n = (int)gTtf.size() + 1; gFuente = (gFuente + d + n) % n;
+        const bool original = p[2] && gFila == 0 && gFuente != 0;   // cuadrado: vuelve directamente a la letra del juego
+        if (original || (d && gFila == 0)) {
+            const int n = (int)gTtf.size() + 1; gFuente = original ? 0 : (gFuente + d + n) % n;
             for (auto it = gAtlas.begin(); it != gAtlas.end();) {   // solo quedan en memoria las letras de la fuente elegida y las del menu
                 const int f = it->first / 1000; if (f == gFuente || f == deMenu()) { ++it; continue; }
                 if (it->second.tex != -1) gfx::freeDynamic(it->second.tex); it = gAtlas.erase(it);
@@ -170,13 +171,13 @@ void dibuja(int w, int h) {
     for (int k = 0; k < kFilas; k++) {
         const float y = 100.f + k * 42; const uint32_t col = k == gFila ? 0x40E0FF : 0xE0D8D0;
         if (k == gFila) rect(46, y - 9, 868, 38, 0x503828, 1);
-        if (k == 0) { texto(f, 20, 60, y, "Fuente / Font", col); texto(f, 20, 480, y, "<  " + (gFuente ? gTtf[(size_t)gFuente - 1].nombre : std::string("Original del juego")) + "  >", col); }
+        if (k == 0) { texto(f, 20, 60, y, "Fuente / Font", col); texto(f, 20, 480, y, "<  " + (gFuente ? gTtf[(size_t)gFuente - 1].nombre : std::string("Original del juego")) + "  >", col); texto(f, 16, 830, y + 2, std::to_string(gFuente + 1) + "/" + std::to_string(gTtf.size() + 1), 0xA09890); }
         else if (k < kFilas - 1) { texto(f, 20, 60, y, kNombre[k - 1], col); texto(f, 20, 480, y, gVer[k - 1] ? "Sí / On" : "No / Off", col); }
         else texto(f, 20, 60, y, "Volver / Back", col);
     }
     rect(46, 440, 868, 1, 0x806050, 1);
     if (gFuente) { texto(gFuente, 18, 60, 452, "¿Quién dispara? ¡Dead Estate! ÁÉÍÓÚ ñ 0123456789", 0xFFFFFF); texto(gFuente, 18, 60, 478, "HEALTH  WEAPON  MONEY  $88  MAP", 0xFFFFFF); }
-    texto(f, 16, 60, 510, "Izquierda / derecha cambia · O o L+R+SELECT vuelve · Left / right changes", 0xA09890);
+    texto(f, 16, 60, 510, "Izquierda / derecha cambia · Cuadrado / Square: letra original · O o L+R+SELECT vuelve", 0xA09890);
 }
 
 bool letra(uint32_t c, int alto, Letra& l) {

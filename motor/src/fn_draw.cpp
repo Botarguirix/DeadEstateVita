@@ -292,6 +292,7 @@ FN(font_add_sprite_ext) { Font f; f.name = "_sprite_" + std::to_string(G.fonts.s
 // Muchos objetos del juego no liberan sus superficies al desaparecer. En PC solo gastan memoria; en la Vita no caben mas de 48 a la vez. Al cambiar
 // de sala se liberan las de objetos que ya no existen, salvo que otro objeto vivo o una global las guarde.
 static std::unordered_map<int, int> gDueno;   // superficie -> id del objeto que la creo
+static int gFondoLev = -1;
 // Recorte: el fondo animado del jefe Leviathan usa dos superficies de 960x960 y las desenfoca enteras: 6 fps en la Vita.
 // Aqui se dibujan a media resolucion y sin desenfoque. DE_COMPLETO=1 lo deja como el original.
 static bool fondoCaro(Ctx& c) {
@@ -491,8 +492,9 @@ void Game::draw() {
             { static int intro = -2; if (intro == -2) { intro = -1; auto z = G.assetIdx.find("bossIntroEffect"); if (z != G.assetIdx.end()) intro = z->second; }
               if (i->object == intro) { static const int rc = nid("cutOutCircleRadius"); if (getVar(i, rc).num() >= 1200) continue; } }
             { static int fondo = -2; if (fondo == -2) { auto z = G.assetIdx.find("oLeviathanBackground"); fondo = z != G.assetIdx.end() ? z->second : -1; }   // con opacidad 0 no se ve y calculaba dos superficies de 960x960
-              if (i->object == fondo) { static const int al = nid("alphaLerp"); if (getVar(i, al).num() < 1.0 / 255) continue; } }
-            if (mods::oculto(i->object)) { if (mods::sinSangre()) { static const int ba = nid("bloodArray"), sa = nid("storeArray"); for (int v : {ba, sa}) { Value A = getVar(i, v); if (A.isArr()) A.a->v.clear(); } } continue; } if (eventCode(i->object, 8, 0) >= 0) runEvent(i, 8, 0); else drawInst(i); } }
+              gFondoLev = fondo; if (i->object == fondo) { static const int al = nid("alphaLerp"); if (getVar(i, al).num() < 1.0 / 255) continue; } }
+            if (mods::oculto(i->object)) { if (mods::sinSangre()) { static const int ba = nid("bloodArray"), sa = nid("storeArray"); for (int v : {ba, sa}) { Value A = getVar(i, v); if (A.isArr()) A.a->v.clear(); } } continue; } { extern bool gCompleto; const bool suave = !gCompleto && i->object == gFondoLev; if (suave) gfx::setFilter(true);   // el fondo a media resolucion: promediar el tramado en vez de saltarse pixeles (deja franjas)
+              if (eventCode(i->object, 8, 0) >= 0) runEvent(i, 8, 0); else drawInst(i); if (suave) gfx::setFilter(gFilter); } } }
     drawPartSystems(last, -1e18); for (auto& q : it) if (q.kind == 3) Value::drop(V_OBJ, (Inst*)q.p); it.clear();
     while (gfx::surfaceTarget()) gfx::surfaceResetTarget();
     resetState(); gfx::setCamera(0, 0, cfg.w, cfg.h, 0, 0, cfg.w, cfg.h, 0); if (appDraw) { gfx::setBlendExt(2, 1); surfDraw(h, 0, 0, (float)appW, (float)appH, 0, 0, (float)cfg.w / appW, (float)cfg.h / appH, 0, 0xFFFFFF, 1); gfx::setBlend(0); }
