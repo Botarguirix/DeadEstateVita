@@ -192,6 +192,7 @@ void Game::start() {
 }
 static bool overInst(Inst* i, double mx, double my) { const float* b = G.bbox(i); return mx >= b[0] && mx < b[2] && my >= b[1] && my < b[3]; }
 bool Game::step() {
+    if (global) { static const int ws = nid("windowSize"); bool hay = false; const Value v = getVar(global, ws, &hay); if (hay && v.toI64() != 2) setVar(global, ws, Value(2.0)); }   // escala 2 fija: 480x270 al doble llena la Vita
     if (ended) { eventAll(7, 3); return false; }
     if (nextRoom >= 0) { for (int g = 0; nextRoom >= 0 && g < 20; g++) enterRoom(nextRoom); }
     frame++; detLect = 0; { extern double gPasoT; gPasoT = nowMs(); }

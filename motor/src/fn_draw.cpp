@@ -223,12 +223,15 @@ static uint32_t nextCp(const std::string& s, size_t& p) { uint8_t c = s[p++]; if
 static float lineH(Font* f) { if (f->spr >= 0) return (float)G.sprites[f->spr].h; return f->lineH * f->sy; }
 static float advance(Font* f, uint32_t c) { if (f->spr >= 0) { const Sprite& s = G.sprites[f->spr]; auto it = f->sprMap.find(c); if (it == f->sprMap.end()) return (float)s.w * (f->prop ? 0.5f : 1.f) + f->sep; Fr q; return (f->prop && frameOf(s, it->second, q) ? q.tw : s.w) + f->sep; } const Glyph* g = f->glifo(c); return g ? g->shift * f->sx : 0; }
 static float widthOf(Font* f, const std::string& s) { float w = 0; for (size_t p = 0; p < s.size();) w += advance(f, nextCp(s, p)); return w; }
-static void lines(Font* f, const std::string& s, float w, std::vector<std::string>& out) {
+static void parte(Font* f, const std::string& s, float w, std::vector<std::string>& out) {
     if (w <= 0 && s.find_first_of("\r\n") == std::string::npos) { out.resize(1); out[0].assign(s); return; }   // lo normal: una linea, sin reservar memoria
     out.clear(); std::string cur; size_t p = 0; float cw = 0;
     auto nl = [&]() { out.push_back(cur); cur.clear(); cw = 0; };
     if (w <= 0) { for (char c : s) { if (c == '\n') nl(); else if (c != '\r') cur += c; } nl(); return; }
     while (p < s.size()) { if (s[p] == '\n') { nl(); p++; continue; } if (s[p] == '\r') { p++; continue; } size_t e = p; while (e < s.size() && s[e] != ' ' && s[e] != '\n') e++; std::string word = s.substr(p, e - p); float ww = widthOf(f, word); if (cw > 0 && cw + ww > w) { while (!cur.empty() && cur.back() == ' ') cur.pop_back(); nl(); } cur += word; cw += ww; p = e; while (p < s.size() && s[p] == ' ') { cur += ' '; cw += advance(f, ' '); p++; } } nl(); }
+// Como GameMaker, un salto de linea al final no abre otra linea: el juego mide el alto de cada opcion de menu con string_height("\n") y salia el doble.
+static void lines(Font* f, const std::string& s, float w, std::vector<std::string>& out) {
+    parte(f, s, w, out); if (out.size() > 1 && !s.empty() && s.back() == '\n' && out.back().empty()) out.pop_back(); }
 // Fuente de MODS: se conservan avances y medidas de la original; la letra nueva se ajusta a la altura de su H y a su hueco.
 static std::unordered_map<int, std::pair<float, float>> gHache;   // fuente del juego -> alto y linea base de su H (unidades de la fuente)
 static bool hache(int k, float& alto, float& base) {
@@ -293,6 +296,17 @@ FN(font_add_sprite_ext) { Font f; f.name = "_sprite_" + std::to_string(G.fonts.s
 // de sala se liberan las de objetos que ya no existen, salvo que otro objeto vivo o una global las guarde.
 static std::unordered_map<int, int> gDueno;   // superficie -> id del objeto que la creo
 static int gFondoLev = -1;
+// El menu de video del juego, sin las opciones de PC: pantalla completa, escala de la ventana y v-sync no tienen sentido en la Vita (la escala
+// descolocaba toda la interfaz).
+void quitaOpcionesPC(Obj* menu) {
+    static const int set = G.nid("setting"), raw = G.nid("rawString"); Value v = getVar(menu, set); if (v.t != V_ARR) return;
+    auto& l = v.a->v; size_t k = 0;
+    for (size_t i = 0; i < l.size(); i++) {
+        std::string n; if (l[i].t == V_ARR && !l[i].a->v.empty()) { const Value& e = l[i].a->v[0]; if (e.t == V_STR) n = e.str(); else if (e.t == V_OBJ) n = getVar(e.o, raw).str(); }
+        if (n != "Fullscreen" && n != "Window scale" && n != "Enable v-sync") l[k++] = l[i];
+    }
+    l.erase(l.begin() + k, l.end());
+}
 // Fallo del juego: drawTextBasicOutlineThickness guarda cada texto con contorno en una superficie y la repinta si el color no es el de su creacion, pero
 // no apunta lo pintado: tras el primer cambio (el destello blanco de los textos flotantes) repintaba en cada fotograma, partiendo la escena (~1,4 ms
 // por texto en la Vita). Si la superficie ya tiene ese color se le hace creer al juego que no hay cambio; el dato del juego se restaura despues.
@@ -488,7 +502,7 @@ FN(display_get_gui_width) { return Value(G.guiW); }
 FN(display_get_gui_height) { return Value(G.guiH); }
 static void guiCam() { gfx::setCamera(0, 0, G.guiW, G.guiH, 0, 0, G.cfg.w, G.cfg.h, 0); }
 static bool gInGui = false;
-FN(display_set_gui_size) { antes(); G.guiW = N(0) > 0 ? N(0) : G.cfg.w; G.guiH = N(1) > 0 ? N(1) : G.cfg.h; if (gInGui && !gfx::surfaceTarget()) guiCam(); return Value(); }
+FN(display_set_gui_size) { antes(); G.guiW = N(0) > 0 ? N(0) : G.cfg.w; G.guiH = N(1) > 0 ? N(1) : G.cfg.h; if (N(0) > 0 && std::fmod(N(0), 480.0) == 0 && N(1) == N(0) * 9 / 16) { G.guiW = 960; G.guiH = 540; }   /* la pantalla de la Vita: escala 2 fija */ if (gInGui && !gfx::surfaceTarget()) guiCam(); return Value(); }
 FN(display_set_gui_maximise) { return Value(); }
 FN(application_surface_draw_enable) { G.appDraw = a[0].truthy(); return Value(); }
 FN(application_get_position) { ArrObj* r = newArr(4); r->v[0] = r->v[1] = Value(0); r->v[2] = Value(G.cfg.w); r->v[3] = Value(G.cfg.h); return Value(r); }

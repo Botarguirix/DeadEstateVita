@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.2.8-alpha
+# Dead Estate PSVITA v0.9
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,8 +12,11 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- **Menos trabajo en los combates:** el juego repintaba cada texto flotante (daño, avisos) en todos los fotogramas. Ahora solo cuando cambia; la imagen es la misma.
-- Trae también lo de la 0.2.7: cielo del jefe Leviathan sin franjas y Cuadrado en el menú MODS (L+R+SELECT) para volver a la letra original.
+- **Menús de ajustes corregidos:** cada opción medía el doble de alto; las filas salían separadas, las casillas descolocadas y algunas opciones fuera de la pantalla. El mismo fallo movía otros textos del juego.
+- **Pantalla fija a la de la Vita:** desaparecen «Fullscreen», «Window scale» y «Enable v-sync» y los botones que cambiaban la escala.
+- **Sonido:** los efectos con tono o frecuencia distintos ahora se interpolan.
+
+**Estos tres cambios solo se han comprobado en PC, no en una Vita.** El sonido no se ha comprobado de oído.
 
 Si ya tienes la 0.2.3 o posterior, basta con instalar el VPK encima: los datos convertidos valen igual. Si vienes de una versión anterior, mira también las [notas de la 0.2.3](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.3-alpha).
 

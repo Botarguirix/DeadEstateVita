@@ -165,6 +165,7 @@ Partiendo de 43 fps, apagando en este orden: partículas +1, luces +2, sombras +
 
 ## Problemas conocidos
 
+- **v0.9 (27-12), visto solo en PC 🖥️:** `string_height("\n")` medía dos líneas y los menús salían con filas al doble (corregido: un salto final no abre línea); escala de ventana fija en 2 y sin las tres opciones de PC en «Video settings»; sonido con interpolación lineal. El «todo sale movido» y el mal sonido que se vio al jugar no se han reproducido ni confirmado corregidos.
 - **Textos flotantes repintados en cada fotograma: corregido en la 0.2.8 ✅ (27-12, t160 a t162).** Fallo del juego: no apunta el color pintado. Cada texto partía la escena y costaba ~1,4 ms. La sala del jefe del piso 1 pasa de 15 pasadas a 9; 281 huellas iguales, imagen incluida. Jefes después, compilación personal: piso 1 ~60, piso 2 50-54, piso 4 47-57 (t161). Pública: 38-46, 34-40 y 33-39 (t162): los 60 fps no se alcanzan.
 - **Cielo del jefe Leviathan con franjas (0.2.5 y 0.2.6): corregido en la 0.2.7 ✅ (visto en la Vita, 27-12).** Venían de dibujarlo a media resolución saltándose píxeles; ahora se promedian. La media resolución se queda: en la compilación personal, 50 fps con ella y 32 sin ella (t142 y t143); la compilación pública da 33-38 en la pelea (t151). El bosque se ve más ralo que en el original por el tope de partículas.
 - **Menú MODS:** contador de la fuente elegida y Cuadrado para volver a la original (27-12, vistos en la Vita el contador y la ayuda; Cuadrado solo probado en PC).

@@ -379,7 +379,9 @@ static bool nextFrame(Voice& v, float& l, float& r) {
         if (n == 0) return false;
         if (v.pos >= n) { if (!v.loop) return false; v.pos = std::fmod(v.pos, (double)n); }
         size_t i = (size_t)v.pos;
-        if (p.ch == 1) { l = r = p.data[i] / 32768.f; } else { l = p.data[i * 2] / 32768.f; r = p.data[i * 2 + 1] / 32768.f; }
+        const size_t j = i + 1 < n ? i + 1 : v.loop ? 0 : i; const float f = (float)(v.pos - (double)i);   // interpolado: sin ello, con tono o frecuencia distintos suena sucio
+        if (p.ch == 1) { l = r = (p.data[i] + (p.data[j] - p.data[i]) * f) / 32768.f; }
+        else { l = (p.data[i * 2] + (p.data[j * 2] - p.data[i * 2]) * f) / 32768.f; r = (p.data[i * 2 + 1] + (p.data[j * 2 + 1] - p.data[i * 2 + 1]) * f) / 32768.f; }
         v.pos += (double)p.rate / kRate * v.pitch;
         return true;
     }
@@ -396,7 +398,8 @@ static bool nextFrame(Voice& v, float& l, float& r) {
         if (v.nstate != 2) { l = r = 0; return true; }   // aun no esta: silencio solo en esta voz
     }
     if (v.nstate == 0 && !v.nend && v.bufPos * 2 >= v.buf.size()) pedirDecodificar(v);   // pasada la mitad: pedir ya el siguiente
-    if (v.oggCh == 1) { l = r = v.buf[v.bufPos] / 32768.f; } else { l = v.buf[v.bufPos] / 32768.f; r = v.buf[v.bufPos + 1] / 32768.f; }
+    { const size_t a = v.bufPos, b = a + 2 * v.oggCh <= v.buf.size() ? a + v.oggCh : a; const float f = (float)v.frac; const int d = v.oggCh == 1 ? 0 : 1;
+      l = (v.buf[a] + (v.buf[b] - v.buf[a]) * f) / 32768.f; r = (v.buf[a + d] + (v.buf[b + d] - v.buf[a + d]) * f) / 32768.f; }
     v.t = v.t + v.pitch / kRate; v.frac += (double)v.oggRate / kRate * v.pitch;
     while (v.frac >= 1.0) { v.frac -= 1.0; v.bufPos += v.oggCh; if (v.bufPos + v.oggCh > v.buf.size()) break; }
     return true;

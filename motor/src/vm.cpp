@@ -278,6 +278,10 @@ bool sinFrasco() { return !gCompleto && gHudCode >= 0 && !gTrace.empty() && gTra
 struct TextoQuieto { Obj* o = nullptr; int id = 0;
     TextoQuieto(int code, Value* a, int n) { if (code != gTxtCode || gCompleto || (G.frame & 7) == 0 || n < 3 || a[2].t != V_OBJ) return; static const int k = G.nid("animated"); id = k; if (!getVar(a[2].o, id).truthy()) return; o = a[2].o; ++o->rc; setVar(o, id, Value(false)); }
     ~TextoQuieto() { if (o) { setVar(o, id, Value(true)); Value v(o); --o->rc; } } };
+void quitaOpcionesPC(Obj* menu);
+struct MenuVideo { Obj* o = nullptr;
+    MenuVideo(int code, Obj* self) { static const int q = [] { auto i = G.codeByName.find("gml_Object_videoSettingsMenu_Create_0"); return i == G.codeByName.end() ? -1 : i->second; }(); if (code == q) o = self; }
+    ~MenuVideo() { if (o) quitaOpcionesPC(o); } };
 // Contorno de los textos flotantes: ver contornoAntes en fn_draw.cpp
 bool contornoAntes(const Value* a, int n, Contorno& k); void contornoDespues(const Contorno& k);
 struct ContornoVivo { Contorno k; bool on = false;
@@ -330,6 +334,7 @@ Value execCode(int code, Obj* self, Obj* other, Value* args, int n) {
     if (gTxtCode == -2) { auto b = [](const char* q) { auto it = G.codeByName.find(q); return it == G.codeByName.end() ? -1 : it->second; }; gTxtCode = b("gml_Script_drawTextExtOutlineThickness"); gHudCode = b("gml_Object_player_Draw_64"); gSangreCode = b("gml_Object_bloodController_Draw_0"); gPuertaCode = b("gml_Object_northPassage_Draw_0"); }
     TextoQuieto quieto(code, args, n);
     ContornoVivo contorno(code, args, n);
+    MenuVideo video(code, self);
     if (code == gCadCode) { cadenaEntra(self); struct Sale { ~Sale() { cadenaSale(); } } sale; Mide md(&c, false); Value r = exec(c, Ctx{self, other}, args, n); gTrace.pop_back(); gDepth--; return r; }
     Mide md(&c, false); Value r = exec(c, Ctx{self, other}, args, n);
     gTrace.pop_back(); gDepth--; return r;
