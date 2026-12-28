@@ -66,5 +66,5 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `devita.vpk`: `340e516d80e6ffa6e1d9b2d2ee2a81515bb34695c1eb68d54576c572dd00c96c`
-- `deconv.exe`: `4d4b09953060a58d93c8553d2043d2021c5df40007c145572e486c0f711ae310`
+- `devita.vpk`: `1101ec2186e7f4fc77e3d567fca95872337a5bca7a94354d04963ad8c5584c31`
+- `deconv.exe`: `2d01aee7416637635c0e9db576f162646d9a241dbaf99bf2624eced18a182d40`
