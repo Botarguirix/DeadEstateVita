@@ -12,7 +12,7 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- **Herramienta para hacer tu VPK personal:** `tools/vpk_personal.py` comprueba tu versión del juego, convierte tus datos y compila el VPK en tu PC. Está en el código fuente de este release («Source code»): necesita el repositorio entero, VitaSDK con vitaGL, CMake, Ninja y MSYS2.
+- **Herramienta para hacer tu VPK personal:** `tools/vpk_personal.py` comprueba tu versión del juego, convierte tus datos y compila el VPK en tu PC. Va adjunta en `DeadEstateVita-0.9.1-herramienta-vpk-personal.zip`: descomprímela en una carpeta vacía. Necesita VitaSDK con vitaGL, CMake, Ninja y MSYS2.
 
   ```
   python tools/vpk_personal.py "<carpeta de Dead Estate>"
@@ -66,5 +66,6 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
+- `DeadEstateVita-0.9.1-herramienta-vpk-personal.zip`: `7d11650803ce583b68493749bfd8f4e0ee3a7b97108374e75f74ba3383c45276`
 - `devita.vpk`: `1101ec2186e7f4fc77e3d567fca95872337a5bca7a94354d04963ad8c5584c31`
 - `deconv.exe`: `2d01aee7416637635c0e9db576f162646d9a241dbaf99bf2624eced18a182d40`
