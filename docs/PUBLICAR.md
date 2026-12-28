@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.2.7-alpha
+# Dead Estate PSVITA v0.2.8-alpha
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,8 +12,8 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- **El cielo del jefe Leviathan ya no sale a franjas** (visto en la Vita).
-- **Menú MODS (L+R+SELECT):** se ve qué número de fuente está elegida y **Cuadrado vuelve a la letra original del juego**.
+- **Menos trabajo en los combates:** el juego repintaba cada texto flotante (daño, avisos) en todos los fotogramas. Ahora solo cuando cambia; la imagen es la misma.
+- Trae también lo de la 0.2.7: cielo del jefe Leviathan sin franjas y Cuadrado en el menú MODS (L+R+SELECT) para volver a la letra original.
 
 Si ya tienes la 0.2.3 o posterior, basta con instalar el VPK encima: los datos convertidos valen igual. Si vienes de una versión anterior, mira también las [notas de la 0.2.3](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.3-alpha).
 
@@ -21,7 +21,7 @@ Si ya tienes la 0.2.3 o posterior, basta con instalar el VPK encima: los datos c
 
 Vita a 444 MHz (GPU a 222), 25-12-2026. Recorridos automáticos con jugador inmortal, saltando de sala en sala, sin cierres ni errores gráficos. Leviathan, Diavola y el jefe final del piso 5 se midieron con el código de la 0.2.5; el resto, con la 0.2.4 o anteriores. La 0.2.6 solo cambió la lectura de las palancas:
 
-Con la 0.2.7 (27-12) se repitió un recorrido corto y la pelea de Leviathan: 33-38 fps en la pelea y sin volcados; no hubo comparación controlada con la 0.2.6.
+Con la 0.2.8 (27-12) se midieron de nuevo tres jefes en esta versión pública: piso 1 a 38-46 fps, piso 2 a 34-40 y piso 4 a 33-39, sin errores gráficos ni volcados. El resto de la tabla es de versiones anteriores.
 
 | Zona | fps |
 |---|---|
@@ -58,5 +58,5 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `devita.vpk`: `00875c830da72cfe2c0adedfc10deb8767c7b25816a3a7709cfe68c4ef7064c7`
-- `deconv.exe`: `82eeb97f307d30f4cc84c1af8fa778291c20a4ab62c0c205889902dbfa48fd03`
+- `devita.vpk`: `883b37e6ecc3de8415a9a73e3e0917ccd2d7102c006f1f5d491d24935b2aba4c`
+- `deconv.exe`: `f88664d3806a020f85659bb5b35673c9c47eea96fa1fad23e4bf9e1f1bfa8ec4`
