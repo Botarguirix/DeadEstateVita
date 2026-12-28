@@ -222,6 +222,14 @@ Recortes para llegar a 60 fps (`DE_COMPLETO=1` los apaga en PC):
 
 Cruz disparar/aceptar · Círculo saltar · Cuadrado o Select mapa · Triángulo o mitad derecha táctil reciclar · L saltar · R disparar · mitad izquierda táctil especial · Start pausa · cruceta y stick izquierdo mover · stick derecho apuntar. El táctil vale en la pantalla o en el panel trasero.
 
+## VPK personal
+
+`python tools/vpk_personal.py "<carpeta del juego>"` (opciones: `--arte`, `--videos`, `--deconv`, `--sin-datos`) hace el VPK desde la copia de cada persona: comprueba el SHA-256 de `data.win`, compila el conversor, convierte y compila.
+
+- 🖥️ 28-12: ejecutado entero en este PC con los atajos presentes; termina y genera el VPK. **No instalado ni probado en una Vita.** Sin atajos no se ha ejecutado desde este programa (la compilación sin ellos es la del VPK público).
+- Se publica solo la herramienta. `work/nativo/nativas.cpp` y `suelos.inc` siguen fuera del repositorio porque reescriben código del juego: quien no los tenga obtiene un VPK como el público.
+- Regla para todos los ports (usuario, 28-12): cada uno sube su herramienta de VPK personal; ver `_VitaComun/conocimiento/35_HERRAMIENTA_DEL_VPK_PERSONAL.md`.
+
 ## Próximos pasos
 
 Diavola ya no cuelga el juego (corregido en la 0.2.5).

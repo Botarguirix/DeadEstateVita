@@ -58,6 +58,14 @@ Vita con HENkaku o Enso, VitaShell y `libshacccg.suprx`. El port pide 444-500 MH
 3. Vita (VitaSDK y vitaGL): el mismo CMake con `vita.toolchain.cmake`; sale `devita.vpk`.
 4. Copiar `build/datos` a `ux0:data/deadestate/datos/` e instalar el VPK.
 
+### VPK personal (opcional)
+
+```powershell
+python tools/vpk_personal.py "<carpeta de Dead Estate>"
+```
+
+Comprueba tu versión, convierte tus datos y compila el VPK en `build/personal/`. Con `--arte FONDO ICONO LOGO CARGA` usa tus imágenes en la LiveArea. Necesita VitaSDK, CMake, Ninja y MSYS2. Los atajos de velocidad (`work/nativo/`) no están en el repositorio porque reescriben código del juego: sin ellos el VPK va como el público. El resultado es para tu consola: no lo compartas.
+
 ### Controles
 
 | Botón | Acción |
@@ -88,6 +96,8 @@ Unofficial native PS Vita port of Dead Estate, **work in progress**. It uses its
 **Version 0.9.** All six floors and their bosses run on a real Vita, checked with automated runs; nobody has played a whole run by hand yet. The released build runs at **47-53 fps** on floor 1, **37-51** on the others, and 31-60 against bosses; a personal build with game-derived shortcuts, which are not distributed, reaches 58-60. The mid-game crash of earlier versions is fixed (checked with two automated runs). Sound is not yet checked by ear; saving and continuing is untested on the console.
 
 **Install:** download `devita.vpk` and `deconv.exe` from Releases, run `deconv.exe "<Dead Estate folder>" datos` on your PC, copy `datos` to `ux0:data/deadestate/datos/`, then install the VPK with VitaShell. Videos are optional (about 51 MB): `python -I tools/videos.py "<Dead Estate folder>" videos` and copy `videos` to `ux0:data/deadestate/videos/`.
+
+**Personal VPK (optional):** `python tools/vpk_personal.py "<Dead Estate folder>"` checks your version, converts your data and builds the VPK in `build/personal/` (VitaSDK, CMake, Ninja, MSYS2). The speed shortcuts are not in the repository because they rewrite game code, so without them it runs like the public build. Do not share the result.
 
 **100% vibecoded:** all code, tools, tests and documentation were written by an AI, **Claude Opus 5.6** and **Claude Sonnet 5.6** (Anthropic) with Claude Code. The user directs the project and provides the console. There may be mistakes nobody has reviewed by hand.
 
