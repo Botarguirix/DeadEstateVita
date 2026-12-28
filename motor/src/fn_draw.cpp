@@ -293,6 +293,28 @@ FN(font_add_sprite_ext) { Font f; f.name = "_sprite_" + std::to_string(G.fonts.s
 // de sala se liberan las de objetos que ya no existen, salvo que otro objeto vivo o una global las guarde.
 static std::unordered_map<int, int> gDueno;   // superficie -> id del objeto que la creo
 static int gFondoLev = -1;
+// Fallo del juego: drawTextBasicOutlineThickness guarda cada texto con contorno en una superficie y la repinta si el color no es el de su creacion, pero
+// no apunta lo pintado: tras el primer cambio (el destello blanco de los textos flotantes) repintaba en cada fotograma, partiendo la escena (~1,4 ms
+// por texto en la Vita). Si la superficie ya tiene ese color se le hace creer al juego que no hay cambio; el dato del juego se restaura despues.
+static Obj* textoGuardado(const std::string& clave) {
+    static const int mapa = G.nid("otTextSurfs"); auto* m = G.maps.get(getVar(G.global, mapa)); if (!m) return nullptr;
+    auto it = m->m.find(mapKey(Value(clave))); return it == m->m.end() || it->second.second.t != V_OBJ ? nullptr : it->second.second.o;
+}
+bool contornoAntes(const Value* a, int n, Contorno& k) {
+    extern bool gCompleto; static const int color = G.nid("color"), pintado = G.nid("__pintado"), sup = G.nid("surface");
+    if (gCompleto || n < 3 || a[2].t != V_STR || gFont < 0 || gFont >= (int)G.fonts.size()) return false;
+    k.clave = a[2].str() + " " + G.fonts[gFont].name + (mods::fuente() ? "#" + std::to_string(mods::fuente()) : std::string()); k.col = gCol;
+    Obj* o = textoGuardado(k.clave); if (!o) return true;
+    k.habia = true; k.ini = getVar(o, color); k.viva = gfx::surfaceExists(sh(getVar(o, sup)));
+    bool hay = false; const Value p = getVar(o, pintado, &hay);
+    if (k.viva && (uint32_t)k.ini.toI64() != k.col && hay && (uint32_t)p.toI64() == k.col) { setVar(o, color, Value(k.col)); k.saltado = true; }
+    return true;
+}
+void contornoDespues(const Contorno& k) {
+    static const int color = G.nid("color"), pintado = G.nid("__pintado"); Obj* o = textoGuardado(k.clave); if (!o) return;
+    if (k.saltado) { setVar(o, color, k.ini); gCol = 0xFFFFFF; }   // al repintar, el juego dejaba el color de dibujo en blanco
+    else if (!k.habia || !k.viva || (uint32_t)k.ini.toI64() != k.col) setVar(o, pintado, Value(k.col));
+}
 // Recorte: el fondo animado del jefe Leviathan usa dos superficies de 960x960 y las desenfoca enteras: 6 fps en la Vita.
 // Aqui se dibujan a media resolucion y sin desenfoque. DE_COMPLETO=1 lo deja como el original.
 static bool fondoCaro(Ctx& c) {

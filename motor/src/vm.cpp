@@ -278,6 +278,12 @@ bool sinFrasco() { return !gCompleto && gHudCode >= 0 && !gTrace.empty() && gTra
 struct TextoQuieto { Obj* o = nullptr; int id = 0;
     TextoQuieto(int code, Value* a, int n) { if (code != gTxtCode || gCompleto || (G.frame & 7) == 0 || n < 3 || a[2].t != V_OBJ) return; static const int k = G.nid("animated"); id = k; if (!getVar(a[2].o, id).truthy()) return; o = a[2].o; ++o->rc; setVar(o, id, Value(false)); }
     ~TextoQuieto() { if (o) { setVar(o, id, Value(true)); Value v(o); --o->rc; } } };
+// Contorno de los textos flotantes: ver contornoAntes en fn_draw.cpp
+bool contornoAntes(const Value* a, int n, Contorno& k); void contornoDespues(const Contorno& k);
+struct ContornoVivo { Contorno k; bool on = false;
+    ContornoVivo(int code, const Value* a, int n) { static const int q = [] { auto i = G.codeByName.find("gml_Script_drawTextBasicOutlineThickness"); return i == G.codeByName.end() ? -1 : i->second; }(); if (code == q) on = contornoAntes(a, n, k); }
+    ~ContornoVivo() { if (on) contornoDespues(k); } };
+
 // Scripts escritos en C++ (work/nativo/nativas.cpp, fuera del repo porque reproduce scripts del juego). Sin ese archivo se usa siempre el bytecode.
 static bool gMueve = false;   // la llamada viene de CALLC: sus argumentos no se vuelven a leer y se pueden mover en vez de copiar
 // Ancho y alto de los textos por piezas: el juego los vuelve a medir letra a letra varias veces por fotograma. Se recuerdan mientras no cambien el
@@ -323,6 +329,7 @@ Value execCode(int code, Obj* self, Obj* other, Value* args, int n) {
     if (gCadCode == -2) { auto it = G.codeByName.find("gml_Object_game_Draw_64"); gCadCode = it == G.codeByName.end() || std::getenv("DE_SINCADENA") ? -1 : it->second; }
     if (gTxtCode == -2) { auto b = [](const char* q) { auto it = G.codeByName.find(q); return it == G.codeByName.end() ? -1 : it->second; }; gTxtCode = b("gml_Script_drawTextExtOutlineThickness"); gHudCode = b("gml_Object_player_Draw_64"); gSangreCode = b("gml_Object_bloodController_Draw_0"); gPuertaCode = b("gml_Object_northPassage_Draw_0"); }
     TextoQuieto quieto(code, args, n);
+    ContornoVivo contorno(code, args, n);
     if (code == gCadCode) { cadenaEntra(self); struct Sale { ~Sale() { cadenaSale(); } } sale; Mide md(&c, false); Value r = exec(c, Ctx{self, other}, args, n); gTrace.pop_back(); gDepth--; return r; }
     Mide md(&c, false); Value r = exec(c, Ctx{self, other}, args, n);
     gTrace.pop_back(); gDepth--; return r;

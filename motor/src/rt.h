@@ -117,6 +117,7 @@ Value execCode(int code, Obj* self, Obj* other, Value* args, int n);
 Value callValue(const Value& f, Ctx& c, Value* args, int n);   // funcion, metodo o indice de script
 Obj* resolveObj(const Value& v, Ctx& c);                       // struct o primera instancia; nullptr si no hay
 void resolveAll(const Value& v, Ctx& c, std::vector<Inst*>& out);
+struct Contorno { std::string clave; uint32_t col = 0; Value ini; bool habia = false, viva = false, saltado = false; };   // textos con contorno (fn_draw.cpp)
 Value getVar(Obj* o, int nid, bool* ok = nullptr); void setVar(Obj* o, int nid, const Value& v); bool hasVar(Obj* o, int nid);
 Value getBuiltin(Inst* i, int b); void setBuiltin(Inst* i, int b, const Value& v); Value getGlobalB(int b, int idx, Ctx& c); void setGlobalB(int b, int idx, const Value& v);
 Obj* newStruct(); Value newMap(); std::string mapKey(const Value& k); Value& mapRef(DsMap& m, const Value& k);
