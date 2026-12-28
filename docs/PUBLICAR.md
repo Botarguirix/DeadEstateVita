@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.9
+# Dead Estate PSVITA v0.9.1
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,11 +12,16 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- **Menús de ajustes corregidos:** cada opción medía el doble de alto; las filas salían separadas, las casillas descolocadas y algunas opciones fuera de la pantalla. El mismo fallo movía otros textos del juego.
-- **Pantalla fija a la de la Vita:** desaparecen «Fullscreen», «Window scale» y «Enable v-sync» y los botones que cambiaban la escala.
-- **Sonido:** los efectos con tono o frecuencia distintos ahora se interpolan.
+- **Herramienta para hacer tu VPK personal:** `tools/vpk_personal.py` comprueba tu versión del juego, convierte tus datos y compila el VPK en tu PC. Está en el código fuente de este release («Source code»): necesita el repositorio entero, VitaSDK con vitaGL, CMake, Ninja y MSYS2.
 
-**Estos tres cambios solo se han comprobado en PC, no en una Vita.** El sonido no se ha comprobado de oído.
+  ```
+  python tools/vpk_personal.py "<carpeta de Dead Estate>"
+  ```
+
+  Con `--arte` usa tus imágenes en la LiveArea y con `--videos` convierte los vídeos. Los atajos de velocidad no están en el repositorio porque reescriben código del juego: sin ellos el VPK va como el publicado aquí. El VPK que hagas es para tu consola; no lo compartas.
+- El motor es el mismo que en la 0.9. El `devita.vpk` y el `deconv.exe` adjuntos se han generado con esta herramienta desde una copia limpia del repositorio.
+
+Los cambios de la 0.9 (menús de ajustes, pantalla fija y sonido interpolado) siguen **comprobados solo en PC, no en una Vita**. El sonido no se ha comprobado de oído.
 
 Si ya tienes la 0.2.3 o posterior, basta con instalar el VPK encima: los datos convertidos valen igual. Si vienes de una versión anterior, mira también las [notas de la 0.2.3](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.3-alpha).
 
