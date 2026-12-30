@@ -52,7 +52,7 @@ Hay parones de hasta 0,5 s al generar un piso y de unos 0,1 s al cambiar de sala
 ## Problemas conocidos
 
 - **Si el juego se cierra o se congela**, adjunta `ux0:data/deadestate/save/dead.log` en un aviso.
-- Nadie ha jugado una partida entera a mano. Sin probar en la Vita: guardar y continuar, derrotar a Diavola en su segunda fase, ganar al jefe final del piso 5 (en PC funciona, con escena final y créditos) y Assignment Anya (en PC arranca y se juega el principio).
+- Nadie ha jugado una partida entera a mano. Guardar y continuar funciona en la Vita (prueba automática del 29-12: se recuperan piso, vida, dinero, objetos y armas). Sin probar en la Vita: derrotar a Diavola en su segunda fase, ganar al jefe final del piso 5 (en PC funciona, con escena final y créditos) y Assignment Anya (en PC arranca y se juega el principio).
 - El bosque del fondo de Leviathan se ve más ralo que en PC por el tope de partículas.
 - El sonido de los vídeos está sin comprobar en la consola.
 
