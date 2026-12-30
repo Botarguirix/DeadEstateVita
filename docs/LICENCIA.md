@@ -1,6 +1,6 @@
 # Licencia
 
-Lo hecho para este proyecto (código, herramientas, documentos y arte propio) tiene licencia **MIT**: ver [LICENSE](../LICENSE). Se puede usar, cambiar, repartir y vender conservando el aviso. Está hecho casi por completo con IA.
+Lo hecho para este proyecto (código, herramientas, documentos y arte propio) tiene licencia **MIT**: ver [LICENSE](../LICENSE). Se puede usar, cambiar, repartir y vender conservando el aviso. La licencia no cubre las imágenes de `motor/vita/sce_sys_personal/` (icono y LiveArea): son arte de Dead Estate y pertenecen a sus autores. Está hecho casi por completo con IA.
 
 **No cubre**, porque no es nuestro:
 - El juego original: sus datos, código, arte, música, textos, nombres y marcas son de sus autores. Hace falta una copia legal. Tampoco cubre lo que derive de ellos.

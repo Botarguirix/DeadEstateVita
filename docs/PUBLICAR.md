@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.9.2
+# Dead Estate PSVITA v0.9.3
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -6,23 +6,21 @@ Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un e
 
 ## Aviso legal y versión de la tienda
 
-Este proyecto no apoya ni facilita la piratería. **Hace falta tu propia copia de Steam**; aquí no hay código, gráficos, música ni textos del juego. Proyecto de fans sin ánimo de lucro, sin relación con los autores, Steam ni Sony.
+Este proyecto no apoya ni facilita la piratería. **Hace falta tu propia copia de Steam**; aquí no hay código, gráficos, música ni textos del juego, salvo el icono y las imágenes de la pantalla de inicio, que son arte de Dead Estate y pertenecen a sus autores. Proyecto de fans sin ánimo de lucro, sin relación con los autores, Steam ni Sony.
 
 Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- **El sonido ya funciona.** En las versiones anteriores la música y los efectos se quedaban parados en su primer instante: apenas se oía nada y, al acumularse, saturaban la salida. El motor usaba como velocidad un campo de los datos que en este juego vale 0 en los 543 sonidos. Comprobado de oído en una Vita; en PC, la música coincide con los archivos originales.
-- El registro `dead.log` anota ahora si la salida de sonido lleva señal.
-- **Herramienta del VPK personal** (`tools/vpk_personal.py`), adjunta en `DeadEstateVita-0.9.2-herramienta-vpk-personal.zip`: descomprímela en una carpeta vacía. Comprueba tu versión del juego, convierte tus datos y compila el VPK en tu PC. Necesita VitaSDK con vitaGL, CMake, Ninja y MSYS2.
+- **Pantalla de inicio con el arte de Dead Estate**: icono, fondo, botón de iniciar e imagen de carga. Hasta la 0.9.2 llevaba un dibujo provisional.
+- El motor es el mismo de la 0.9.2, la versión que arregló el sonido: si vienes de la 0.9.1 o anterior, actualiza.
+- **Herramienta del VPK personal** (`tools/vpk_personal.py`), adjunta en `DeadEstateVita-0.9.3-herramienta-vpk-personal.zip`: descomprímela en una carpeta vacía. Comprueba tu versión del juego, convierte tus datos y compila el VPK en tu PC. Necesita VitaSDK con vitaGL, CMake, Ninja y MSYS2.
 
   ```
   python tools/vpk_personal.py "<carpeta de Dead Estate>"
   ```
 
   El VPK que hagas es para tu consola; no lo compartas.
-
-**Actualizar es recomendable para todos.** El sonido de los vídeos y los menús de ajustes de la 0.9 siguen sin comprobar en la consola.
 
 Si ya tienes la 0.2.3 o posterior, basta con instalar el VPK encima: los datos convertidos valen igual. Si vienes de una versión anterior, mira también las [notas de la 0.2.3](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.3-alpha).
 
@@ -67,6 +65,4 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `DeadEstateVita-0.9.2-herramienta-vpk-personal.zip`: `ed7244aa23dc5549caf09825bd5daa11d3359515297d418269a909bc557c3909`
-- `devita.vpk`: `7f431b34d70d657d14e0d195e2bed16c0857eb27d11fd983df0c5d08d303c06d`
-- `deconv.exe`: `11462d397d1b44c973230af9c02195a82d08d0e5a6b7cbb714f5576a002c8a8a`
+SUMAS

@@ -10,7 +10,6 @@ Plantilla para todos los ports publicados en <https://github.com/Botarguirix> (T
 | Material extraído, convertido o decompilado del juego (`decomp/`, `extracted/`, `data/`, código traducido tipo AOT) | Es derivado del juego |
 | Fragmentos de código decompilado copiados en la documentación | Igual: en los docs se citan nombres de scripts o variables, nunca su código |
 | VPK que lleve código o recursos del juego | Solo se publica el VPK con el motor |
-| Arte del juego para el icono/LiveArea (`sce_sys_personal/`) | Copyright; ver LIVEAREA.md |
 | Partidas, logs, capturas de la consola con datos personales | Privacidad |
 | Credenciales, tokens, `.env`, rutas locales con el nombre de usuario, IP de la consola | Seguridad y privacidad (usar `tools/local.env`, ignorado) |
 | Correo personal en los commits | Usar el correo *noreply* de GitHub (sección 7) |

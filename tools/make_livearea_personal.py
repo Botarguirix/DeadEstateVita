@@ -1,4 +1,4 @@
-"""LiveArea con el arte elegido por el usuario (no va en git ni en el VPK publico).
+"""LiveArea con arte del juego o el que elijas (es la que lleva el VPK).
 Uso: python tools/make_livearea_personal.py FONDO.png ICONO.png LOGO.png CARGA.png   (960x544, 128x128, con transparencia, 960x544)"""
 import os, sys
 from PIL import Image, ImageFilter

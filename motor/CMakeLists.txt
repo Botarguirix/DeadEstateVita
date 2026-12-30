@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
-set(DE_VERSION "00.92")   # 0.9.2
+set(DE_VERSION "00.93")   # 0.9.3
 set(CORE src/data.cpp src/vm.cpp src/rt.cpp src/fn_core.cpp src/fn_inst.cpp src/fn_draw.cpp src/fn_part.cpp src/fn_sys.cpp src/gfx.cpp src/audio.cpp src/mods.cpp src/stbimpl.cpp)
 # scripts del juego pasados a C++: viven fuera del repo (reproducen codigo del juego). Sin ellos el motor usa el bytecode.
 set(NATIVAS ${CMAKE_SOURCE_DIR}/../work/nativo/nativas.cpp)
@@ -53,7 +53,7 @@ else()
     set(A ${CMAKE_SOURCE_DIR}/vita/sce_sys)
     if(DE_PRUEBAS)
         set(A ${A}_pruebas)
-    elseif(EXISTS ${A}_personal/icon0.png)   # arte del usuario: no esta en git, el VPK publico lleva el dibujado por tools/make_livearea.py
+    elseif(EXISTS ${A}_personal/icon0.png)   # arte del juego (tools/make_livearea_personal.py); sin esa carpeta, el dibujado por tools/make_livearea.py
         set(A ${A}_personal)
     endif()
     set(L livearea/contents)
