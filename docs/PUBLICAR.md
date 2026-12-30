@@ -67,4 +67,6 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-SUMAS
+- `DeadEstateVita-0.9.2-herramienta-vpk-personal.zip`: `ed7244aa23dc5549caf09825bd5daa11d3359515297d418269a909bc557c3909`
+- `devita.vpk`: `7f431b34d70d657d14e0d195e2bed16c0857eb27d11fd983df0c5d08d303c06d`
+- `deconv.exe`: `11462d397d1b44c973230af9c02195a82d08d0e5a6b7cbb714f5576a002c8a8a`
