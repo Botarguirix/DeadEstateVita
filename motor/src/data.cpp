@@ -41,7 +41,7 @@ bool Game::load(std::string& err) {
             int nk = d.h(g + 16); for (int z = 0; z < nk; z++) G1.kern.push_back({d.h(g + 18 + 4 * z), (int16_t)d.h(g + 20 + 4 * z)}); t.lineH = std::max(t.lineH, (int)G1.h); t.g[cp] = G1; }
         assetIdx[t.name] = (int)k; fonts.push_back(std::move(t));
     }
-    for (uint32_t k = 0, c = d.cnt("SOND"); k < c; k++) { uint32_t p = d.at("SOND", k); Sound s; s.name = d.s(d.u(p)); s.vol = d.f(p + 20); s.pitch = d.f(p + 24); s.group = d.i(p + 28); s.audio = d.i(p + 32); s.len = d.f(p + 36); assetIdx[s.name] = (int)k; sounds.push_back(s); }
+    for (uint32_t k = 0, c = d.cnt("SOND"); k < c; k++) { uint32_t p = d.at("SOND", k); Sound s; s.name = d.s(d.u(p)); s.vol = d.f(p + 20); s.pitch = 1;   /* p + 24 no es la velocidad: en este juego vale 0 en los 543 sonidos y usarlo los dejaba parados en la primera muestra */ s.group = d.i(p + 28); s.audio = d.i(p + 32); s.len = d.f(p + 36); assetIdx[s.name] = (int)k; sounds.push_back(s); }
     for (uint32_t k = 0, c = d.cnt("SHDR"); k < c; k++) { shaderNames.push_back(d.s(d.u(d.at("SHDR", k)))); assetIdx[shaderNames.back()] = (int)k; }
     for (uint32_t k = 0, c = d.cnt("SEQN") ? d.u(d.ch["SEQN"].first + 4) : 0; k < c; k++) assetIdx[d.s(d.u(d.u(d.ch["SEQN"].first + 8 + 4 * k)))] = (int)k;
     // codigo

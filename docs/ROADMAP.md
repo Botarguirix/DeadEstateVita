@@ -40,7 +40,7 @@ Leyenda: ✅ visto en la Vita · 🟡 hecho, sin verificar en la Vita · 🖥️
 | Intérprete: leer `x`, `y`, `sprite_index`… directamente y mover los argumentos en vez de copiarlos | ✅ | En la Vita desde la t15, sin medida aislada. 281 huellas iguales en PC |
 | Intérprete compilado en modo ARM | ✅ | Probado en la t16: sin mejora apreciable, descartado |
 | Cierre al entrar en la primera sala | ✅ | Causa encontrada y corregida (ver «Cierre −1,0»); no ha vuelto en las pruebas de la t06 a la t12, una de ellas (t09) de unos 25 minutos |
-| Sonido en la Vita | 🟡 | Suena según el registro de la t09 (31-42 voces, 1 corte); falta que alguien lo escuche. 58 WAV grandes pasados a OGG: de 357 a 185 MB. Falta copiar 1 de 544 archivos |
+| Sonido en la Vita | ✅ | Corregido en la 0.9.2 y comprobado de oído (29-12, t164). 58 WAV grandes pasados a OGG: de 357 a 185 MB |
 | Recorrido de todas las salas | 🖥️ | 24-12: se entra en las 1284 salas en PC (partida nueva, jugador inmortal, unos 900 fotogramas cada una). Repetido con los arreglos de galería y memoria: las 1284 aguantan, sin ningún aviso nuevo; antes del arreglo había cierres al cargar pisos y 25 salas de Anya colgadas. No prueba que jefes, tiendas o pisos se puedan jugar |
 | Cierre al cargar pisos (lista de salas movida en memoria) | ✅ | El motor guardaba punteros a la lista de salas y los generadores de pisos duplican salas. Corregido en la 0.2.1-alpha; en la Vita (t73, VPK publicado) carga el tercer piso y sigue jugando. Allí, con muchos enemigos, 18-30 fps |
 | `json_stringify` con referencias circulares | 🖥️ | Congelaba el modo de Anya al crear contenedores. Corregido en la 0.2.1-alpha; comprobado solo en PC |
@@ -165,6 +165,7 @@ Partiendo de 43 fps, apagando en este orden: partículas +1, luces +2, sombras +
 
 ## Problemas conocidos
 
+- **Sin sonido, o saturado: corregido en la 0.9.2 ✅ (29-12, t164).** `data.cpp` leía como tono el campo `SOND` +24, que en este juego vale 0 en los 543 sonidos: las voces no avanzaban ni terminaban (hasta 64 a la vez, 44 % de la onda recortada). Contar voces en el registro no bastaba para verlo: ahora `[sonido]` incluye `onda`, el recorrido de la salida (cerca de 0 = no se oye). En PC, la música del título y del piso 1 coincide con el archivo original (parecido 1,000) y las 281 huellas son iguales. En PC se graba la mezcla con `DE_WAV=archivo.raw` y `--turbo`.
 - **v0.9 (27-12), visto solo en PC 🖥️:** `string_height("\n")` medía dos líneas y los menús salían con filas al doble (corregido: un salto final no abre línea); escala de ventana fija en 2 y sin las tres opciones de PC en «Video settings»; sonido con interpolación lineal. El «todo sale movido» y el mal sonido que se vio al jugar no se han reproducido ni confirmado corregidos.
 - **Textos flotantes repintados en cada fotograma: corregido en la 0.2.8 ✅ (27-12, t160 a t162).** Fallo del juego: no apunta el color pintado. Cada texto partía la escena y costaba ~1,4 ms. La sala del jefe del piso 1 pasa de 15 pasadas a 9; 281 huellas iguales, imagen incluida. Jefes después, compilación personal: piso 1 ~60, piso 2 50-54, piso 4 47-57 (t161). Pública: 38-46, 34-40 y 33-39 (t162): los 60 fps no se alcanzan.
 - **Cielo del jefe Leviathan con franjas (0.2.5 y 0.2.6): corregido en la 0.2.7 ✅ (visto en la Vita, 27-12).** Venían de dibujarlo a media resolución saltándose píxeles; ahora se promedian. La media resolución se queda: en la compilación personal, 50 fps con ella y 32 sin ella (t142 y t143); la compilación pública da 33-38 en la pelea (t151). El bosque se ve más ralo que en el original por el tope de partículas.
@@ -240,11 +241,11 @@ Se pueden hacer sin el usuario:
 1. Jefes: 56-59 fps en los dos primeros pisos; faltan los demás pisos y los momentos con caídas a 49.
 2. Parones de 70-200 ms al empezar partida y al entrar en un piso (generación): el coste está repartido en unas 7.000 llamadas a scripts pequeños, sin ninguna que destaque. Medir en la Vita lo que ahorra no copiar las salas.
 3. Jugar en la Vita los pisos que faltan (3 y del 5 en adelante) vigilando los destinos cambiados en el registro.
-4. Comprobar el sonido y los demás vídeos.
+4. Comprobar los demás vídeos, con su sonido.
 
 Necesitan a una persona con la consola:
 
 5. Mirar la imagen, el HUD y los textos, y probar los controles uno a uno.
-6. Escuchar el sonido.
+6. Escuchar el sonido: hecho en la 0.9.2 (falta el de los vídeos).
 7. Jugar una partida: jefes, tienda, guardar y continuar, Assignment Anya.
 8. Confirmar con partidas largas que el cierre corregido el 25-12 (seguramente el de la t40) no vuelve.

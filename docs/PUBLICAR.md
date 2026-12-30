@@ -1,4 +1,4 @@
-# Dead Estate PSVITA v0.9.1
+# Dead Estate PSVITA v0.9.2
 
 Port nativo no oficial de Dead Estate para PS Vita, con motor propio (no es un emulador). **Versión preliminar: espera fallos.**
 
@@ -12,16 +12,17 @@ Probado con App ID 1484720, build 19883523 (`data.win` de 76.636.556 bytes).
 
 ## Novedades
 
-- **Herramienta para hacer tu VPK personal:** `tools/vpk_personal.py` comprueba tu versión del juego, convierte tus datos y compila el VPK en tu PC. Va adjunta en `DeadEstateVita-0.9.1-herramienta-vpk-personal.zip`: descomprímela en una carpeta vacía. Necesita VitaSDK con vitaGL, CMake, Ninja y MSYS2.
+- **El sonido ya funciona.** En las versiones anteriores la música y los efectos se quedaban parados en su primer instante: apenas se oía nada y, al acumularse, saturaban la salida. El motor usaba como velocidad un campo de los datos que en este juego vale 0 en los 543 sonidos. Comprobado de oído en una Vita; en PC, la música coincide con los archivos originales.
+- El registro `dead.log` anota ahora si la salida de sonido lleva señal.
+- **Herramienta del VPK personal** (`tools/vpk_personal.py`), adjunta en `DeadEstateVita-0.9.2-herramienta-vpk-personal.zip`: descomprímela en una carpeta vacía. Comprueba tu versión del juego, convierte tus datos y compila el VPK en tu PC. Necesita VitaSDK con vitaGL, CMake, Ninja y MSYS2.
 
   ```
   python tools/vpk_personal.py "<carpeta de Dead Estate>"
   ```
 
-  Con `--arte` usa tus imágenes en la LiveArea y con `--videos` convierte los vídeos. Los atajos de velocidad no están en el repositorio porque reescriben código del juego: sin ellos el VPK va como el publicado aquí. El VPK que hagas es para tu consola; no lo compartas.
-- El motor es el mismo que en la 0.9. El `devita.vpk` y el `deconv.exe` adjuntos se han generado con esta herramienta desde una copia limpia del repositorio.
+  El VPK que hagas es para tu consola; no lo compartas.
 
-Los cambios de la 0.9 (menús de ajustes, pantalla fija y sonido interpolado) siguen **comprobados solo en PC, no en una Vita**. El sonido no se ha comprobado de oído.
+**Actualizar es recomendable para todos.** El sonido de los vídeos y los menús de ajustes de la 0.9 siguen sin comprobar en la consola.
 
 Si ya tienes la 0.2.3 o posterior, basta con instalar el VPK encima: los datos convertidos valen igual. Si vienes de una versión anterior, mira también las [notas de la 0.2.3](https://github.com/Botarguirix/DeadEstateVita/releases/tag/v0.2.3-alpha).
 
@@ -53,7 +54,7 @@ Hay parones de hasta 0,5 s al generar un piso y de unos 0,1 s al cambiar de sala
 - **Si el juego se cierra o se congela**, adjunta `ux0:data/deadestate/save/dead.log` en un aviso.
 - Nadie ha jugado una partida entera a mano. Sin probar en la Vita: guardar y continuar, derrotar a Diavola en su segunda fase, ganar al jefe final del piso 5 (en PC funciona, con escena final y créditos) y Assignment Anya (en PC arranca y se juega el principio).
 - El bosque del fondo de Leviathan se ve más ralo que en PC por el tope de partículas.
-- El sonido no se ha comprobado de oído.
+- El sonido de los vídeos está sin comprobar en la consola.
 
 ## Instalación
 
@@ -66,6 +67,4 @@ Hace falta HENkaku o Enso, VitaShell y `libshacccg.suprx`.
 
 ## Archivos (SHA-256)
 
-- `DeadEstateVita-0.9.1-herramienta-vpk-personal.zip`: `7d11650803ce583b68493749bfd8f4e0ee3a7b97108374e75f74ba3383c45276`
-- `devita.vpk`: `1101ec2186e7f4fc77e3d567fca95872337a5bca7a94354d04963ad8c5584c31`
-- `deconv.exe`: `2d01aee7416637635c0e9db576f162646d9a241dbaf99bf2624eced18a182d40`
+SUMAS

@@ -10,7 +10,7 @@
 
 Port nativo no oficial de Dead Estate para PS Vita, **en desarrollo**. Usa un motor propio (no es un emulador) que interpreta los datos de tu copia legal de Steam.
 
-**Versión 0.9.1** · Title ID `DEST00001` · Estado: los seis pisos y sus jefes corren en una Vita real, comprobado con recorridos automáticos; nadie ha jugado una partida entera a mano. La versión publicada va a **47-53 fps** en el piso 1, **37-51** en los demás y 31-60 en los jefes; una compilación personal con atajos derivados del juego, que no se publican, llega a 58-60. El cierre en partida de versiones anteriores está corregido (comprobado con dos recorridos automáticos). Guardar y continuar está sin probar en la consola. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
+**Versión 0.9.2** · Title ID `DEST00001` · Estado: los seis pisos y sus jefes corren en una Vita real, comprobado con recorridos automáticos; nadie ha jugado una partida entera a mano. La versión publicada va a **47-53 fps** en el piso 1, **37-51** en los demás y 31-60 en los jefes; una compilación personal con atajos derivados del juego, que no se publican, llega a 58-60. El cierre en partida de versiones anteriores está corregido (comprobado con dos recorridos automáticos). El sonido funciona desde la 0.9.2, comprobado de oído en una Vita. Guardar y continuar está sin probar en la consola. Detalle en [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### 🤖 Proyecto 100 % "vibecoded"
 
@@ -64,7 +64,7 @@ Vita con HENkaku o Enso, VitaShell y `libshacccg.suprx`. El port pide 444-500 MH
 python tools/vpk_personal.py "<carpeta de Dead Estate>"
 ```
 
-Va en el repositorio y adjunta en cada release (`DeadEstateVita-0.9.1-herramienta-vpk-personal.zip` en la 0.9.1). Comprueba tu versión, convierte tus datos y compila el VPK en `build/personal/`. Con `--arte FONDO ICONO LOGO CARGA` usa tus imágenes en la LiveArea. Necesita VitaSDK, CMake, Ninja y MSYS2. Los atajos de velocidad (`work/nativo/`) no están en el repositorio porque reescriben código del juego: sin ellos el VPK va como el público. El resultado es para tu consola: no lo compartas.
+Va en el repositorio y adjunta en cada release (`DeadEstateVita-0.9.2-herramienta-vpk-personal.zip` en la 0.9.2). Comprueba tu versión, convierte tus datos y compila el VPK en `build/personal/`. Con `--arte FONDO ICONO LOGO CARGA` usa tus imágenes en la LiveArea. Necesita VitaSDK, CMake, Ninja y MSYS2. Los atajos de velocidad (`work/nativo/`) no están en el repositorio porque reescriben código del juego: sin ellos el VPK va como el público. El resultado es para tu consola: no lo compartas.
 
 ### Controles
 
@@ -93,11 +93,11 @@ Dead Estate y sus autores · [VitaSDK](https://vitasdk.org) · [vitaGL](https://
 
 Unofficial native PS Vita port of Dead Estate, **work in progress**. It uses its own engine (not an emulator) to interpret the data from your legal Steam copy.
 
-**Version 0.9.1.** All six floors and their bosses run on a real Vita, checked with automated runs; nobody has played a whole run by hand yet. The released build runs at **47-53 fps** on floor 1, **37-51** on the others, and 31-60 against bosses; a personal build with game-derived shortcuts, which are not distributed, reaches 58-60. The mid-game crash of earlier versions is fixed (checked with two automated runs). Sound is not yet checked by ear; saving and continuing is untested on the console.
+**Version 0.9.2.** All six floors and their bosses run on a real Vita, checked with automated runs; nobody has played a whole run by hand yet. The released build runs at **47-53 fps** on floor 1, **37-51** on the others, and 31-60 against bosses; a personal build with game-derived shortcuts, which are not distributed, reaches 58-60. The mid-game crash of earlier versions is fixed (checked with two automated runs). Sound works since 0.9.2, checked by ear on a Vita; saving and continuing is untested on the console.
 
 **Install:** download `devita.vpk` and `deconv.exe` from Releases, run `deconv.exe "<Dead Estate folder>" datos` on your PC, copy `datos` to `ux0:data/deadestate/datos/`, then install the VPK with VitaShell. Videos are optional (about 51 MB): `python -I tools/videos.py "<Dead Estate folder>" videos` and copy `videos` to `ux0:data/deadestate/videos/`.
 
-**Personal VPK (optional):** `python tools/vpk_personal.py "<Dead Estate folder>"` (also attached to the release as `DeadEstateVita-0.9.1-herramienta-vpk-personal.zip`) checks your version, converts your data and builds the VPK in `build/personal/` (VitaSDK, CMake, Ninja, MSYS2). The speed shortcuts are not in the repository because they rewrite game code, so without them it runs like the public build. Do not share the result.
+**Personal VPK (optional):** `python tools/vpk_personal.py "<Dead Estate folder>"` (also attached to the release as `DeadEstateVita-0.9.2-herramienta-vpk-personal.zip`) checks your version, converts your data and builds the VPK in `build/personal/` (VitaSDK, CMake, Ninja, MSYS2). The speed shortcuts are not in the repository because they rewrite game code, so without them it runs like the public build. Do not share the result.
 
 **100% vibecoded:** all code, tools, tests and documentation were written by an AI, **Claude Opus 5.6** and **Claude Sonnet 5.6** (Anthropic) with Claude Code. The user directs the project and provides the console. There may be mistakes nobody has reviewed by hand.
 

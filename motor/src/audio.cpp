@@ -57,6 +57,7 @@ static const size_t kWavBudget = 16u * 1024 * 1024;
 static uint64_t gUseTick = 0;   // con gMx
 static int gNextId = 1;
 static float gMaster = 1;
+static volatile int gOnda = 0;   // mayor recorrido de la onda en un bloque desde el ultimo resumen: cerca de 0 = no se oye nada aunque haya voces
 static volatile int gOggMezcla = 0;   // ogg descomprimidos en la ultima mezcla (para el registro)
 int oggMezclados() { return gOggMezcla; }
 
@@ -323,7 +324,7 @@ void seek(int id, double s) { vs::SysLock lk(gMx); if (Voice* v = find(id)) v->i
 double position(int id) { vs::SysLock lk(gMx); Voice* v = find(id); if (!v) return 0; if (v->ir >= 0) return v->ir; return v->ogg ? (double)v->t : v->pcm ? v->pos / v->pcm->rate : 0; }
 std::string resumen() {
     vs::SysLock lk(gMx); int n = 0, og = 0, lo = 0, mu = 0; std::map<int, int> t; for (auto& v : gVoices) if (!v->done) { n++; og += v->ogg || v->opening; lo += v->loop; mu += v->gain == 0 && v->target == 0; if (v->loop) t[v->tag]++; }
-    std::string r = std::to_string(n) + " voces, " + std::to_string(og) + " ogg, " + std::to_string(lo) + " en bucle, " + std::to_string(mu) + " mudas |"; for (auto& q : t) r += " " + std::to_string(q.first) + "x" + std::to_string(q.second); return r;
+    std::string r = std::to_string(n) + " voces, " + std::to_string(og) + " ogg, " + std::to_string(lo) + " en bucle, " + std::to_string(mu) + " mudas, onda " + std::to_string(gOnda) + " |"; gOnda = 0; for (auto& q : t) r += " " + std::to_string(q.first) + "x" + std::to_string(q.second); return r;
 }
 float gain(int id) { vs::SysLock lk(gMx); Voice* v = find(id); return v ? v->gain : 0; }
 void setPitch(int id, float p) { vs::SysLock lk(gMx); if (Voice* v = find(id)) v->pitch = std::max(0.01f, p); }
@@ -467,6 +468,8 @@ void mix(int16_t* out, int frames) {
         s = std::max(-1.f, std::min(1.f, s));
         out[i] = (int16_t)(s * 32767);
     }
+    int lo = 32767, hi = -32768; for (int i = 0; i < frames * 2; i += 2) { lo = std::min<int>(lo, out[i]); hi = std::max<int>(hi, out[i]); }
+    if (hi - lo > gOnda) gOnda = hi - lo;
 }
 
 // diagnostico (Vita: save/oga_prueba): decodifica cada .oga de la carpeta como lo hace el cargador y lo anota en el registro
